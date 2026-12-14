@@ -21,6 +21,9 @@ const ICONS = {
 const $ = (id) => document.getElementById(id);
 const foods = () => allFoods(CATALOG, state);
 const excluded = () => state.settings.excluded ?? DEFAULT_EXCLUDED;
+// Weekly limits count a food whether it was eaten alone or in a set.
+const limitFor = (item, key) => limitStatus(state, [...foods(), ...SETS], item, key);
+const budgetFor = (id, key) => mealBudget(state, id, key, new Date().getHours());
 const today = () => dateKey(new Date());
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -133,7 +136,7 @@ function renderToday() {
   const entries = state.entries.filter((e) => e.date === key);
   $("meals").replaceChildren(...Object.entries(MEAL_NAMES).map(([id, name]) => {
     const mine = entries.filter((e) => mealOf(e) === id);
-    const fits = setsFor(SETS, { meal: id, budget: mealBudget(state, id, key), excluded: excluded() }).length;
+    const fits = setsFor(SETS, { meal: id, budget: budgetFor(id, key), excluded: excluded() }).filter((f) => f.fits).length;
     const node = button(mine.length ? "meal done" : "meal", undefined, () => {
       meal = id;
       $("search").value = "";
@@ -151,7 +154,7 @@ function renderToday() {
 }
 
 function foodRow(item, left, key) {
-  const limit = limitStatus(state, foods(), item, key);
+  const limit = limitFor(item, key);
   const row = el("li", "row");
   const info = button("info", undefined, () => openPortion(item));
   const facts = [isCooked(item) ? null : item.place, `${item.kcal} ккал`, `Б ${item.protein}`, `Ж ${item.fat}`].filter(Boolean).join(" · ");
@@ -174,7 +177,6 @@ function group(title, items, left, key) {
   return [el("h2", "", title), list];
 }
 
-const limitOf = (set, key) => (set.limit ? limitStatus(state, [...foods(), ...SETS], set, key) : null);
 const euro = (price) => (price === null ? "цена не найдена" : `${price.toFixed(2).replace(".", ",")} €`);
 
 function setCard(found, key) {
@@ -185,7 +187,7 @@ function setCard(found, key) {
   card.append(el("h3", "", set.name), parts);
   if (halved) card.append(el("p", "note", `Возьмите половину порции: ${halved}`));
   for (const note of notes) card.append(el("p", "note", note[0].toUpperCase() + note.slice(1)));
-  const limit = limitOf(set, key);
+  const limit = limitFor(set, key);
   if (limit?.nextKey) card.append(el("p", "note", `Снова можно с ${formatDate(limit.nextKey, { day: "numeric", month: "long" })}`));
   if (!fits) card.append(el("p", "note", "Больше, чем доля этого приёма пищи"));
   const foot = el("div", "foot");
@@ -233,7 +235,7 @@ function addOnBlock(budget) {
 }
 
 function renderSets(key) {
-  const budget = mealBudget(state, meal, key);
+  const budget = budgetFor(meal, key);
   $("meal-budget").textContent = `На этот приём пищи: около ${budget} ккал`;
   $("places").replaceChildren(...[["", "Все"], ...Object.entries(PLACES)].map(([id, name]) => {
     const chip = button("chip", name, () => {
@@ -266,7 +268,7 @@ function renderMeal() {
     ? foods().filter((i) => i.name.toLowerCase().includes(query))
     : mealItems(foods(), meal).filter((i) => isCooked(i) === (source === "cooked") && !excludedByName(i, excluded()));
   pool.sort((a, b) => b.protein / (b.kcal || 1) - a.protein / (a.kcal || 1));
-  const open = (i) => i.kcal <= left && !limitStatus(state, foods(), i, key)?.nextKey;
+  const open = (i) => i.kcal <= left && !limitFor(i, key)?.nextKey;
   const usualIds = new Set(frequentItems(state, foods(), key, []).map((i) => i.id));
   const fits = pool.filter((i) => !i.limit && open(i));
   const usual = query ? [] : fits.filter((i) => usualIds.has(i.id)).slice(0, 3);
@@ -334,7 +336,7 @@ function toast(text, entryId) {
 }
 
 function confirmLimit(item) {
-  const limit = limitStatus(state, foods(), item, today());
+  const limit = limitFor(item, today());
   if (!limit?.nextKey) return true;
   return window.confirm(`Лимит уже использован. Снова можно с ${formatDate(limit.nextKey)}. Всё равно записать?`);
 }

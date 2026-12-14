@@ -259,15 +259,18 @@ export function periodStats(state, todayKey, length) {
 
 export const MEAL_SHARE = { breakfast: 0.2, lunch: 0.35, dinner: 0.35, snack: 0.1 };
 
-// What is left today, split over the meals that are not eaten yet.
-export function mealBudget(state, meal, key) {
+// Hour after which a meal that was not logged no longer keeps a share.
+const MEAL_ENDS = { breakfast: 11, lunch: 16 };
+
+// What is left today, split over the meals that are still ahead.
+export function mealBudget(state, meal, key, hour = 0) {
   const left = Math.max(0, dayTotals(state, key).leftKcal);
   const eaten = new Set(state.entries.filter((e) => e.date === key).map(mealOf));
-  const open = MEALS.filter((m) => m === meal || !eaten.has(m));
+  const open = MEALS.filter((m) => m === meal || (!eaten.has(m) && !(hour >= MEAL_ENDS[m])));
   return Math.round((left * MEAL_SHARE[meal]) / open.reduce((sum, m) => sum + MEAL_SHARE[m], 0));
 }
 
-const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свинин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|lasi/i, mushroom: /гриб/i };
+const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|lasis|laša|\blasi\b/i, mushroom: /гриб/i };
 
 export function excludedByName(item, excluded) {
   return excluded.some((key) => NAME_STEMS[key]?.test(item.name));

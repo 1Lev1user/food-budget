@@ -26,7 +26,7 @@ export const LIDO = {
     { id: 'lm-pollack', name: 'Минтай с сыром', price: 4.4, has: ['fish'], item: i('Mintaja fileja ar tomātiem un sieru', 200, 250, 28, 12) },
   ],
   sides: [
-    { price: 1.2, item: i('Гречка (Griķi)', 150, 165, 6, 3) },
+    { price: 3.5, item: i('Бататное рагу (Batātes puķkāpostu ragū)', 200, 200, 5, 10) },
     { price: 2.35, item: i('Запечённый картофель', 200, 190, 5, 3) },
     { price: 2.5, item: i('Картофельное пюре', 200, 200, 4, 7) },
     { price: 2.25, item: i('Картофель дольками', 180, 270, 5, 11) },
@@ -58,7 +58,7 @@ const B = ['breakfast'];
 const S = ['snack'];
 
 export const SETS = [
-  lido('s-l-fillet-buckwheat', 'Филе гриль + гречка + капуста', 6.9, [main('lm-fillet'), side(0), salad(0)]),
+  lido('s-l-fillet-ragu', 'Филе гриль + бататное рагу + капуста', 9.2, [main('lm-fillet'), side(0), salad(0)]),
   lido('s-l-shashlik-potato', 'Шашлык куриный + картофель + свёкла', 8.55, [main('lm-shashlik'), side(1), salad(1)]),
   lido('s-l-satigais', 'Комплект SĀTĪGAIS: филе гриль', 8.75, [main('lm-fillet'), wedges, salad(2)], { remove: ['не берите чесночный соус'] }),
   lido('s-l-popularais', 'Комплект POPULĀRAIS: куриный шашлык', 9.35, [main('lm-shashlik'), wedges, salad(2)], { remove: ['не берите чесночный соус'] }),
@@ -67,7 +67,7 @@ export const SETS = [
   lido('s-l-brangais', 'Комплект BRANGAIS CĀLĒNS: курица с сыром', 8.75, [main('lm-cheese'), wedges, salad(0)], { remove: ['не берите укропный соус'] }),
   lido('s-l-plov', 'Плов с курицей + капуста', 5.45, [main('lm-plov'), salad(0)], { side: undefined }),
   lido('s-l-elegantais', 'Комплект ELEGANTAIS: минтай', 9.1, [main('lm-pollack'), side(4), salad(1)],
-    { has: ['fish', 'mushroom'], removable: { tomato: 'снимите помидоры сверху рыбы' }, remove: ['не берите укропный соус'] }),
+    { has: ['fish', 'mushroom'], remove: ['не берите укропный соус'] }),
 
   shop('rimi', 's-r-fillet-pasta', MAIN, 'Филе De Lukss + макаронный салат + капуста', 5.94,
     [i('Vistas fileja De Lukss', 250, 338, 46, 11), i('Makaronu salāti ar vistu (полпачки)', 150, 267, 8, 17), i('Kāpostu burkānu salāti (полпачки)', 150, 90, 2, 5)], { side: 1 }),
