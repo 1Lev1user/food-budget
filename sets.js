@@ -58,6 +58,12 @@ const shop = (place, id, meals, name, price, items, extra = {}) => ({
   source: { kind: 'estimate', url: place === 'rimi' ? RIMI_URL : OTHER_URL }, ...extra,
 });
 const delivery = (...args) => shop('delivery', ...args);
+const wolt = (venue, id, meals, name, price, items, extra = {}) => delivery(id, meals, name, price, items,
+  { source: { kind: 'estimate', url: `https://wolt.com/en/lva/riga/restaurant/${venue}` }, ...extra });
+// Protein Intake publishes its own numbers; grams are estimates. Closed on Sunday.
+const intake = (id, meals, name, price, items, extra = {}) => wolt('protein-intake', id, meals, name, price, items, {
+  days: [1, 2, 3, 4, 5, 6], source: { kind: 'label', url: 'https://wolt.com/en/lva/riga/restaurant/protein-intake' }, ...extra,
+});
 // Rimi packs. A pack is eaten whole.
 const pack = (price, name, grams, kcal, protein, fat, has) => ({ price, item: i(name, grams, kcal, protein, fat), ...(has && { has }) });
 const R = {
@@ -210,6 +216,26 @@ export const SETS = [
     [i('Vistas salāti', 300, 270, 32, 11.5), i('Мини куриный бургер набор', 110, 260, 13, 9)], { limit: 'burger', removable: { tomato: 'вынуть помидоры' } }),
   delivery('s-d-cili-pancakes', B, 'Čili: блинчики с лососем и с ветчиной', 9.58,
     [i('Pankūkas ar lasi', 200, 420, 18, 22), i('Pankūkas ar šķiņķi', 200, 430, 17, 18)], { has: ['fish', 'pork'] }),
+  // Wolt prices seen on the venue pages, 2026-12-14.
+  wolt('lage-origo', 's-d-lage-salmon', MAIN, 'Lage: лосось с овощами и крупой', 9,
+    [i('Laša fileja ar dārzeņiem un graudaugiem', 330, 480, 30, 22)], { has: ['fish'] }),
+  wolt('lage-origo', 's-d-lage-breast', MAIN, 'Lage: куриная грудка с картофельной запеканкой + куриный суп', 9.9,
+    [i('Vistas krūtiņa ar kartupeļu sacepumu', 350, 450, 32, 18), i('Vistas zupa ar mājas nūdelēm', 290, 150, 9, 5)]),
+  wolt('lage-origo', 's-d-lage-plov', MAIN, 'Lage: куриный плов + рыба в маринаде', 10.3,
+    [i('Vistas plovs', 400, 560, 26, 16), i('Zivs marinādē', 200, 260, 30, 14)], { has: ['fish'] }),
+  wolt('lage-origo', 's-d-lage-caesar', MAIN, 'Lage: салат Цезарь + врап с копчёной курицей', 11,
+    [i('Cēzara salāti ar vistu un olu', 175, 245, 18, 16), i('Vraps ar kūpinātu vistu', 200, 380, 20, 14)]),
+  wolt('big-bad-bagels', 's-d-bbb-salads', MAIN, 'Big Bad Bagels: куриный салат + салат с тунцом', 10,
+    [i('Vistas salāti (с майонезом)', 180, 310, 25, 23), i('Tunča salāti (с майонезом)', 180, 300, 24, 22)], { has: ['fish'] }),
+  intake('s-d-pi-tuna-salad', MAIN, 'Protein Intake: салат с тунцом', 12, [i('Tunča salāti', 300, 301, 36.8, 5.2)], { has: ['fish'] }),
+  intake('s-d-pi-tuna-tortilla', MAIN, 'Protein Intake: тортилья с тунцом', 12, [i('Tunča tortilla', 250, 291, 35, 1.3)], { has: ['fish'] }),
+  intake('s-d-pi-chicken-tortilla', MAIN, 'Protein Intake: куриная тортилья', 12, [i('Vistas tortilla', 300, 651, 39.3, 10.7)]),
+  intake('s-d-pi-bagel', ['breakfast', ...MAIN], 'Protein Intake: бейгл с тунцом + арахисовый шарик', 10.5,
+    [i('Bagel ar tunci', 200, 462, 36.8, 5.2), i('Zemesriekstu proteīna bumbiņa', 50, 255, 9.2, 13.4)], { has: ['fish'] }),
+  wolt('kama-kura-origo', 's-d-kama-ramen', MAIN, 'Kama Kura: рамен мисо с курицей', 9.4,
+    [i('Ramen Miso Tare ar vistu', 500, 600, 30, 20)]),
+  wolt('mysushi-origo', 's-d-mysushi-poke', MAIN, 'MySushi: поке с курицей', 10.9,
+    [i('Poke bowl ar vistu', 450, 550, 28, 18)], { has: ['mushroom'] }),
 
   shop('cafe', 's-c-hesburger', MAIN, 'Hesburger: салат с курицей + мини-салат', null,
     [i('Vistas salāti', 300, 270, 32, 11.5), i('Mini salāti', 100, 25, 1, 0.5)], { removable: { tomato: 'вынуть помидоры' } }),
