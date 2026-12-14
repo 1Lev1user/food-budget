@@ -207,7 +207,7 @@ function createCatalogRow(item, today) {
   const adjustBtn = document.createElement("button");
   adjustBtn.type = "button";
   adjustBtn.className = "catalog-adjust";
-  adjustBtn.textContent = "±";
+  adjustBtn.textContent = item.recipe ? "Рецепт" : "±";
   adjustBtn.setAttribute("aria-label", `Изменить порцию: ${item.name}`);
   adjustBtn.addEventListener("click", () => openPortionDialog(item));
 
@@ -232,6 +232,7 @@ function addCatalogItem(item, today, factor) {
 function openPortionDialog(item) {
   activePortionItem = item;
   els.portionTitle.textContent = item.name;
+  renderRecipe(item.recipe);
   els.portionFactors.querySelectorAll("button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.factor === "1");
   });
@@ -244,6 +245,22 @@ function openPortionDialog(item) {
     els.gramsRow.hidden = true;
   }
   els.portionDialog.showModal();
+}
+
+function renderRecipe(recipe) {
+  const box = document.getElementById("recipe");
+  box.replaceChildren();
+  box.hidden = !recipe;
+  if (!recipe) return;
+  for (const [tag, lines] of [["ul", recipe.ingredients], ["ol", recipe.steps]]) {
+    const list = document.createElement(tag);
+    for (const line of lines) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      list.appendChild(li);
+    }
+    box.appendChild(list);
+  }
 }
 
 function closePortionDialog() {

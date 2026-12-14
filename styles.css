@@ -517,3 +517,7 @@ dialog #portion-factors button:focus-visible { outline: 2px solid var(--focus); 
   max-width: 90vw; padding: 10px 16px; border-radius: 999px; background: #1c1c1e; color: #fff; font-size: 14px;
   opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
 #toast.show { opacity: 0.95; }
+
+#recipe { font-size: 15px; line-height: 1.45; text-align: left; }
+#recipe ul, #recipe ol { padding-left: 20px; margin: 8px 0; }
+#portion-dialog { max-height: 85dvh; overflow-y: auto; }
