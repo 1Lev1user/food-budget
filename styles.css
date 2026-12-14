@@ -156,3 +156,9 @@ dialog button[type="submit"], #portion-grams-add { grid-column: 1 / -1; backgrou
 #toast-undo { color: #f09ab0; }
 .row.off .info { opacity: 1; }
 .row.off .info b { color: var(--dim); font-weight: 500; }
+
+/* The page itself never moves; only a screen with more content scrolls inside. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; }
+.view { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+h2[autofocus]:focus { outline: none; }

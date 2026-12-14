@@ -92,7 +92,7 @@ function show(next) {
       else tab.removeAttribute("aria-current");
     }
     render();
-    window.scrollTo(0, 0);
+    $(`view-${view}`).scrollTop = 0;
   };
   if (document.startViewTransition && !calm.matches) {
     document.documentElement.dataset.direction = next === "today" ? "back" : "forward";
