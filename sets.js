@@ -28,6 +28,7 @@ export const LIDO = {
     { id: 'lm-turkey', name: 'Котлета из индейки', price: 3.35, item: i('Tītara gaļas kotlete', 170, 270, 22, 14) },
     { id: 'lm-plov', name: 'Плов с курицей', price: 4.25, item: i('Cāļa gaļas plovs', 300, 450, 24, 15) },
     { id: 'lm-pollack', name: 'Минтай с сыром', price: 4.4, has: ['fish'], item: i('Mintaja fileja ar tomātiem un sieru', 200, 250, 28, 12) },
+    { id: 'lm-cutlet', name: 'Куриная котлета', price: 1.9, item: i('Cāļa gaļas kotlete', 100, 220, 16, 14) },
   ],
   sides: [
     { price: 3.5, item: i('Бататное рагу (Batātes puķkāpostu ragū)', 200, 200, 5, 10) },
@@ -57,6 +58,25 @@ const shop = (place, id, meals, name, price, items, extra = {}) => ({
   id, name, price, items, places: [place], meals,
   source: { kind: 'estimate', url: place === 'rimi' ? RIMI_URL : place === 'stockmann' ? STOCK_URL : OTHER_URL }, ...extra,
 });
+// Rimi packs. A pack is eaten whole.
+const pack = (price, name, grams, kcal, protein, fat, has) => ({ price, item: i(name, grams, kcal, protein, fat), ...(has && { has }) });
+const R = {
+  fillet: pack(2.99, 'Vistas fileja De Lukss', 250, 338, 46, 11),
+  soup: pack(2.89, 'Frikadeļu zupa', 400, 235, 13, 10),
+  cabbage: pack(1.99, 'Kāpostu burkānu salāti', 300, 180, 4, 10),
+  beet: pack(1.19, 'Biešu salāti', 200, 150, 4, 8),
+  pasta: pack(1.89, 'Makaronu salāti ar vistu', 300, 534, 16, 34),
+  greek: pack(null, 'Grieķu salāti', 300, 295, 11, 23),
+  curd: pack(0.69, 'Vājpiena biezpiens 0,5%', 180, 151, 32, 1, ['dairy']),
+  grain: pack(0.79, 'Graudainais biezpiens (зернёный творог)', 160, 157, 20, 6, ['dairy']),
+  skyr: pack(1.45, 'Skyr без добавок', 400, 252, 44, 1, ['dairy']),
+  sweetSkyr: pack(1.39, 'Skyr, любой вкус', 300, 240, 26, 1, ['dairy']),
+  pudding: pack(1.59, 'Протеиновый пудинг Fit!, любой вкус', 150, 152, 15, 3, ['dairy']),
+  syrniki: pack(2.99, 'Biezpiena plācenīši (сырники)', 250, 558, 34, 22, ['dairy']),
+};
+const rimi = (id, meals, name, packs, extra = {}) => shop('rimi', id, meals, name,
+  Math.round(packs.reduce((sum, p) => sum + p.price, 0) * 100) / 100, packs.map((p) => p.item),
+  { ...(packs.some((p) => p.has) && { has: ['dairy'] }), ...extra });
 const MAIN = ['lunch', 'dinner'];
 const B = ['breakfast'];
 const S = ['snack'];
@@ -150,16 +170,13 @@ export const SETS = [
   lido('s-l-elegantais', 'Комплект ELEGANTAIS: минтай', 9.1, [main('lm-pollack'), side(4), salad(1)],
     { has: ['fish', 'mushroom'], remove: ['не берите укропный соус'] }),
 
-  shop('rimi', 's-r-fillet-pasta', MAIN, 'Филе De Lukss + макаронный салат + капуста', 5.94,
-    [i('Vistas fileja De Lukss', 250, 338, 46, 11), i('Makaronu salāti ar vistu (полпачки)', 150, 267, 8, 17), i('Kāpostu burkānu salāti (полпачки)', 150, 90, 2, 5)], { side: 1 }),
-  shop('rimi', 's-r-soup-fillet', MAIN, 'Суп с фрикадельками + филе De Lukss', 6.88,
-    [i('Frikadeļu zupa', 400, 235, 13, 10), i('Vistas fileja De Lukss', 250, 338, 46, 11)]),
-  shop('rimi', 's-r-fillet-syrniki', MAIN, 'Филе + сырники + свекольный салат', 6.09,
-    [i('Vistas fileja De Lukss', 250, 338, 46, 11), i('Biezpiena plācenīši (полпачки)', 125, 279, 17, 11), i('Biešu salāti (полпачки)', 100, 75, 2, 4)], { has: ['dairy'], side: 1 }),
+  rimi('s-r-fillet-pasta', MAIN, 'Филе De Lukss + капустный салат', [R.fillet, R.cabbage]),
+  rimi('s-r-soup-fillet', MAIN, 'Суп с фрикадельками + филе De Lukss', [R.soup, R.fillet]),
+  rimi('s-r-fillet-syrniki', MAIN, 'Филе De Lukss + свекольный салат', [R.fillet, R.beet]),
   shop('rimi', 's-r-tuna-greek', MAIN, 'Тунец (2 банки) + греческий салат', null,
     [i('Tunzivs Rimi Smart, 2 банки', 260, 260, 57, 3), i('Grieķu salāti', 300, 295, 11, 23)], { has: ['fish'], removable: { tomato: 'вынуть помидоры из салата' } }),
-  shop('rimi', 's-r-sushi', MAIN, 'Суши с лососем + творог 0,5%', 6.88,
-    [i('Suši izlase ar lasi', 300, 450, 20, 9), i('Biezpiens 0,5%', 275, 231, 49, 1.4)], { has: ['fish', 'dairy'], limit: 'sushi' }),
+  shop('rimi', 's-r-sushi', MAIN, 'Суши с лососем + творог 0,5%', null,
+    [i('Suši izlase ar lasi', 300, 450, 20, 9), R.curd.item], { has: ['fish', 'dairy'], limit: 'sushi' }),
 
   shop('stockmann', 's-s-turkey-sandwich', MAIN, 'Индейка варёная + сэндвич с курицей', 9.6,
     [i('Vārīta tītara fileja', 200, 240, 44, 4), i('Trīsstūra polārmaize ar vistu', 201, 442, 19, 15)], { removable: { tomato: 'вынуть помидоры из сэндвича' } }),
@@ -176,22 +193,19 @@ export const SETS = [
   shop('cafe', 's-c-hesburger', MAIN, 'Hesburger: салат с курицей + мини-салат', null,
     [i('Vistas salāti', 300, 270, 32, 11.5), i('Mini salāti', 100, 25, 1, 0.5)], { removable: { tomato: 'вынуть помидоры' } }),
 
-  shop('rimi', 's-b-cottage-skyr', B, 'Творог 0,5% + клубничный skyr', 2.74,
-    [i('Vājpiena biezpiens 0,5%', 275, 231, 49, 1.4), i('Skyr zemeņu (полбанки)', 150, 120, 13, 0.3)], { has: ['dairy'] }),
-  shop('rimi', 's-b-syrniki', B, 'Сырники + skyr без добавок', 2.43,
-    [i('Biezpiena plācenīši (полпачки)', 125, 279, 17, 11), i('Skyr bez piedevām (полбанки)', 200, 126, 22, 0.4)], { has: ['dairy'] }),
-  shop('rimi', 's-b-protein', B, 'Белковый творог + протеиновый пудинг', 3.14,
-    [i('Biezpiens protein 0,9%', 200, 170, 32, 1.8), i('Pudiņš Fit!', 150, 152, 15, 2.5)], { has: ['dairy'] }),
+  rimi('s-b-cottage-skyr', B, 'Творог 0,5% + skyr', [R.curd, R.sweetSkyr]),
+  rimi('s-b-syrniki', B, 'Сырники, вся пачка', [R.syrniki]),
+  rimi('s-b-protein', B, 'Зернёный творог + протеиновый пудинг', [R.grain, R.pudding]),
   shop('cafe', 's-b-caffeine', B, 'Caffeine: панини с курицей + чёрный кофе', null,
     [i('Panini ar vistas girosu (3/4)', 180, 390, 22, 14), i('Amerikāno', 350, 7, 0, 0)], { removable: { tomato: 'вынуть помидоры из панини' } }),
   shop('cafe', 's-b-hesburger', B, 'Hesburger: омлет с беконом + мини-салат (до 12:00)', null,
     [i('Brokastu omlete ar bekonu', 200, 396, 17, 23.5), i('Mini salāti', 100, 25, 1, 0.5)], { has: ['pork'], removable: { tomato: 'вынуть помидоры' } }),
-  shop('delivery', 's-b-stockmann', B, 'Stockmann с доставкой: полсэндвича с курицей + гирос', 6.39,
-    [i('Polārmaize ar vistu (половина)', 100, 220, 10, 7), i('Vistas giross', 100, 140, 22, 4)], { removable: { tomato: 'вынуть помидоры из сэндвича' } }),
+  shop('delivery', 's-b-stockmann', B, 'Stockmann с доставкой: сэндвич с курицей', null,
+    [i('Trīsstūra polārmaize ar vistu', 201, 442, 19, 15)], { removable: { tomato: 'вынуть помидоры из сэндвича' } }),
 
-  shop('rimi', 's-k-skyr', S, 'Skyr без добавок, 300 г', 1.85, [i('Skyr bez piedevām', 300, 189, 33, 0.6)], { has: ['dairy'] }),
-  shop('rimi', 's-k-grain', S, 'Зернёный творог, 160 г', 0.79, [i('Graudainais biezpiens', 160, 157, 20, 6.4)], { has: ['dairy'] }),
-  shop('rimi', 's-k-pudding', S, 'Протеиновый пудинг', 1.59, [i('Pudiņš Fit!', 150, 152, 15, 2.5)], { has: ['dairy'] }),
+  rimi('s-k-skyr', S, 'Skyr, упаковка', [R.sweetSkyr]),
+  rimi('s-k-grain', S, 'Зернёный творог', [R.grain]),
+  rimi('s-k-pudding', S, 'Протеиновый пудинг', [R.pudding]),
   shop('rimi', 's-k-bar', S, 'Протеиновый батончик Go On', 1.89, [i('Go On Double Chocolate', 45, 185, 15, 6.5)]),
   shop('stockmann', 's-k-gyros', S, 'Куриный гирос, 120 г', 1.79, [i('Vistas giross (на вес)', 120, 168, 26, 4.8)]),
 ];
@@ -207,3 +221,19 @@ export const SALADS = [
   lidoSalad('x-bulgur', 'Булгур с фетой и манго', 4.4, i('Bulgura salāti', 250, 390, 11, 18), { has: ['dairy'] }),
   lidoSalad('x-batat', 'Салат с бататом и свёклой', 5.35, i('Salāti ar batāti', 270, 400, 7, 25), { removable: { tomato: 'вынуть помидоры' } }),
 ];
+
+// Lists of dishes that can replace each other inside a set of that place.
+const bistroDish = (name, grams, kcal, protein, fat) => ({ price: 0, item: i(name, grams, kcal, protein, fat) });
+export const SWAPS = {
+  lido: [LIDO.mains, LIDO.sides, LIDO.salads],
+  bistro: [
+    [bistroDish('Горячее из курицы', 180, 320, 34, 17), bistroDish('Мясное рагу', 250, 350, 26, 21)],
+    [bistroDish('Рис', 200, 260, 5, 1), bistroDish('Картофель', 200, 190, 5, 3)],
+    [bistroDish('Морковный салат', 100, 130, 3, 8), bistroDish('Свекольный салат', 100, 90, 2, 4), bistroDish('Салат из свежей капусты', 100, 70, 1.5, 4)],
+  ],
+  rimi: [
+    [R.fillet, R.soup],
+    [R.cabbage, R.beet, R.pasta, R.greek],
+    [R.curd, R.grain, R.skyr, R.sweetSkyr, R.pudding, R.syrniki],
+  ],
+};

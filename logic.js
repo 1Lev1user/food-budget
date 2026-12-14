@@ -308,18 +308,10 @@ export function setsFor(sets, { meal, place, budget, excluded, key }) {
     .filter((s) => s.meals.includes(meal) && (!place || s.places.includes(place)))
     .filter((s) => !(s.has ?? []).some((key) => excluded.includes(key)))
     .map((set) => {
-      let items = set.items;
-      let halved = null;
-      const side = set.items[set.side];
-      if (side && totalsOf(items).kcal > roomFor(budget)) {
-        halved = side.name;
-        items = items.map((item) => (item === side
-          ? { ...item, grams: Math.round(item.grams / 2), kcal: Math.round(item.kcal / 2), protein: item.protein / 2, fat: item.fat / 2 }
-          : item));
-      }
+      const { items } = set;
       const totals = totalsOf(items);
       const notes = [...(set.remove ?? []), ...Object.entries(set.removable ?? {}).filter(([key]) => excluded.includes(key)).map(([, note]) => note)];
-      return { set, items, halved, notes, fits: totals.kcal <= roomFor(budget), ...totals };
+      return { set, items, notes, fits: totals.kcal <= roomFor(budget), ...totals };
     })
     .sort((a, b) => b.fits - a.fits
       || Number(a.set.limit === 'fastfood') - Number(b.set.limit === 'fastfood')
@@ -341,4 +333,31 @@ export function addOns(menu, main, budget, excluded) {
     }
   }
   return found.sort((a, b) => b.withSide - a.withSide || a.fat - b.fat || b.kcal - a.kcal).slice(0, 3);
+}
+
+const swapList = (swaps, set, index) => (swaps[set.places[0]] ?? []).find((list) => list.some((d) => d.item.name === set.items[index].name));
+
+// Dishes that can stand in for one dish of a set.
+export function alternatives(swaps, set, index, excluded) {
+  const list = swapList(swaps, set, index) ?? [];
+  return list.filter((d) => d.item.name !== set.items[index].name && !(d.has ?? []).some((k) => excluded.includes(k)));
+}
+
+// The set with some dishes replaced: chosen is { index: dish name }.
+export function swapSet(swaps, set, chosen) {
+  let price = set.price;
+  let has = set.has ?? [];
+  let changed = false;
+  const items = set.items.map((item, index) => {
+    const list = chosen[index] && swapList(swaps, set, index);
+    const next = list?.find((d) => d.item.name === chosen[index]);
+    if (!next) return item;
+    const old = list.find((d) => d.item.name === item.name);
+    changed = true;
+    price = price === null || old.price === null || next.price === null ? null : Math.round((price - old.price + next.price) * 100) / 100;
+    has = [...new Set([...has.filter((k) => !(old.has ?? []).includes(k)), ...(next.has ?? [])])];
+    return next.item;
+  });
+  const swapped = items.flatMap((x, n) => (x === set.items[n] ? [] : [`${set.items[n].name} → ${x.name}`]));
+  return changed ? { ...set, items, price, has, swapped } : set;
 }

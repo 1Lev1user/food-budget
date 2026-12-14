@@ -1,7 +1,7 @@
 import { dateKey, dayRecord, setDayType, addEntry, removeEntry, dayTotals, portion, frequentItems, parseNumber,
   limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats,
-  mealBudget, setsFor, addOns, excludedByName, weekSpend, WEEK_BUDGET } from "./logic.js";
-import { SETS, SALADS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
+  mealBudget, setsFor, addOns, excludedByName, weekSpend, WEEK_BUDGET, alternatives, swapSet } from "./logic.js";
+import { SETS, SWAPS, SALADS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
 import { load, save, exportText, parseImport } from "./store.js";
 import { CATALOG } from "./catalog.js";
 
@@ -37,6 +37,8 @@ let place = "";
 let mainId = "";
 let addOnOpen = false;
 let saladOpen = false;
+// Dishes swapped by hand, per set, until the app is reopened.
+const swaps = {};
 let periodDays = 7;
 let activeItem = null;
 let formTarget = null;
@@ -189,12 +191,21 @@ function group(title, items, left, key) {
 const euro = (price) => (price === null ? "цена не найдена" : `${price.toFixed(2).replace(".", ",")} €`);
 
 function setCard(found, key) {
-  const { set, items, notes, halved, fits } = found;
+  const { set, items, notes, fits } = found;
+  const original = SETS.find((s) => s.id === set.id);
   const card = el("article", fits ? "card set" : "card set big");
   const parts = el("ul", "parts");
-  parts.append(...items.map((item) => el("li", "", `${item.name}, ${item.grams} г`)));
+  parts.append(...items.map((item, index) => {
+    const line = el("li", "", `${item.name}, ${item.grams} г`);
+    if (alternatives(SWAPS, set, index, excluded()).length) {
+      const swap = button("swap", "Заменить", () => openSwap(original, set, index));
+      swap.setAttribute("aria-label", `Заменить: ${item.name}`);
+      line.append(swap);
+    }
+    return line;
+  }));
   card.append(el("h3", "", set.name), parts);
-  if (halved) card.append(el("p", "note", `Возьмите половину порции: ${halved}`));
+  for (const change of set.swapped ?? []) card.append(el("p", "note", `Замена: ${change}`));
   for (const note of notes) card.append(el("p", "note", note[0].toUpperCase() + note.slice(1)));
   const limit = limitFor(set, key);
   if (set.limit === "fastfood") card.append(el("p", "note fast", `Фастфуд: за 7 дней ${limit.used} из ${limit.max}`));
@@ -205,11 +216,28 @@ function setCard(found, key) {
   facts.append(el("b", "", `≈ ${found.kcal} ккал · белок ${Math.round(found.protein)} г`), el("small", "", `жир ${Math.round(found.fat)} г · ${euro(set.price)} · ${set.places.map((p) => PLACES[p]).join(", ")}`));
   const eaten = state.entries.some((e) => e.date === key && e.itemId === set.id && mealOf(e) === meal);
   const add = button(eaten ? "add done" : "add", eaten ? "Съел ✓" : "Съел", () =>
-    record({ ...set, kcal: found.kcal }, { price: set.price, kcal: found.kcal, protein: Math.round(found.protein * 10) / 10, factor: 1 }));
+    record({ ...set, kcal: found.kcal, name: set.swapped ? `${set.name} (с заменой)` : set.name }, { price: set.price, kcal: found.kcal, protein: Math.round(found.protein * 10) / 10, factor: 1 }));
   add.setAttribute("aria-label", `Съел: ${set.name}`);
   foot.append(facts, add);
   card.append(foot);
   return card;
+}
+
+function openSwap(original, shown, index) {
+  const current = shown.items[index];
+  $("swap-title").textContent = `Вместо: ${current.name}`;
+  const options = alternatives(SWAPS, shown, index, excluded());
+  // The dish the set came with stays on offer after a swap.
+  $("swap-list").replaceChildren(...options.map((d) => {
+    const price = d.price ? ` · ${euro(d.price)}` : "";
+    return button("option", `${d.item.name}, ${d.item.grams} г · ${d.item.kcal} ккал · Б ${Math.round(d.item.protein)}${price}`, () => {
+      (swaps[original.id] ??= {})[index] = d.item.name;
+      if (d.item.name === original.items[index].name) delete swaps[original.id][index];
+      $("swap-dialog").close();
+      render();
+    });
+  }));
+  $("swap-dialog").showModal();
 }
 
 // Main dish already on the tray: which side and salad still fit.
@@ -277,7 +305,13 @@ function renderSets(key) {
     chip.setAttribute("aria-pressed", String(place === id));
     return chip;
   }));
-  const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded(), key }).map((found) => setCard(found, key));
+  const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded(), key }).map((found) => {
+    const chosen = swaps[found.set.id];
+    if (!chosen) return setCard(found, key);
+    // The card keeps its place in the list after a swap.
+    const [changed] = setsFor([swapSet(SWAPS, found.set, chosen)], { meal, place: "", budget, excluded: excluded(), key });
+    return setCard(changed ?? found, key);
+  });
   if (!blocks.length) blocks.push(el("p", "card empty", "Здесь сегодня наборов нет. Выберите другое место."));
   const salads = meal === "lunch" || meal === "dinner" ? saladBlock() : null;
   if (salads) blocks.unshift(salads);
@@ -603,6 +637,7 @@ function init() {
     if (!grams || grams < 1 || grams > 3000) return alert("Граммы: 1–3000");
     addPortion(portion(activeItem, { grams }));
   });
+  on("swap-cancel", "click", () => $("swap-dialog").close());
   on("portion-cancel", "click", () => $("portion-dialog").close());
   on("food-edit", "click", () => {
     $("portion-dialog").close();
