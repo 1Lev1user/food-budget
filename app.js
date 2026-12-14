@@ -136,7 +136,7 @@ function renderToday() {
   const entries = state.entries.filter((e) => e.date === key);
   $("meals").replaceChildren(...Object.entries(MEAL_NAMES).map(([id, name]) => {
     const mine = entries.filter((e) => mealOf(e) === id);
-    const fits = setsFor(SETS, { meal: id, budget: budgetFor(id, key), excluded: excluded() }).filter((f) => f.fits).length;
+    const fits = setsFor(SETS, { meal: id, budget: budgetFor(id, key), excluded: excluded(), key }).filter((f) => f.fits).length;
     const node = button(mine.length ? "meal done" : "meal", undefined, () => {
       meal = id;
       $("search").value = "";
@@ -245,9 +245,9 @@ function renderSets(key) {
     chip.setAttribute("aria-pressed", String(place === id));
     return chip;
   }));
-  const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded() }).map((found) => setCard(found, key));
+  const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded(), key }).map((found) => setCard(found, key));
   if ((meal === "lunch" || meal === "dinner") && (place === "" || place === "lido")) blocks.unshift(addOnBlock(budget));
-  if (!blocks.length) blocks.push(el("p", "card empty", "Здесь наборов нет. Выберите другое место."));
+  if (!blocks.length) blocks.push(el("p", "card empty", "Здесь сегодня наборов нет. Выберите другое место."));
   $("meal-list").replaceChildren(...blocks);
 }
 

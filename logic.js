@@ -281,8 +281,16 @@ const totalsOf = (items) => ({ kcal: Math.round(sum(items, 'kcal')), protein: su
 // A meal may run a little over its share before it counts as too big.
 const roomFor = (budget) => budget * 1.1;
 
-export function setsFor(sets, { meal, place, budget, excluded }) {
+// Weekday lunches carry their days and the week they were published for.
+function served(set, key) {
+  if (!key) return true;
+  if ((set.from && key < set.from) || (set.until && key > set.until)) return false;
+  return !set.days || set.days.includes(new Date(`${key}T12:00:00`).getDay());
+}
+
+export function setsFor(sets, { meal, place, budget, excluded, key }) {
   return sets
+    .filter((s) => served(s, key))
     .filter((s) => s.meals.includes(meal) && (!place || s.places.includes(place)))
     .filter((s) => !(s.has ?? []).some((key) => excluded.includes(key)))
     .map((set) => {

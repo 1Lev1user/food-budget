@@ -7,13 +7,17 @@ const RIMI_URL = 'https://www.rimi.lv/e-veikals/';
 const STOCK_URL = 'https://wolt.com/lv/lva/riga/venue/stockmann-riga/items/kulinarija-12';
 const OTHER_URL = 'https://wolt.com/lv/lva/riga';
 
-export const PLACES = { lido: 'Lido', rimi: 'Rimi', stockmann: 'Stockmann', cafe: 'Кафе', delivery: 'Доставка' };
+export const PLACES = { lido: 'Lido', rimi: 'Rimi', stockmann: 'Stockmann', cili: 'Čili Pizza', ganbei: 'Gan Bei', cafe: 'Кафе', delivery: 'Доставка' };
 
 export const EXCLUSIONS = {
   offal: 'Печень и субпродукты', zucchini: 'Кабачки', eggplant: 'Баклажаны', tomato: 'Свежие помидоры',
   pork: 'Свинина', fish: 'Рыба', mushroom: 'Грибы', dairy: 'Творог и йогурт',
 };
 export const DEFAULT_EXCLUDED = ['offal', 'zucchini', 'eggplant', 'tomato'];
+
+const CILI_URL = 'https://cilipizza.lv/';
+const CILI_WOLT_URL = 'https://wolt.com/lv/lva/riga/restaurant/cili-pizza-origo';
+const GANBEI_URL = 'https://ganbei.lv/gan-bei-pusdienas-piedavajums.11817.tx?l=en';
 
 // Single LIDO dishes, used for "what to add".
 export const LIDO = {
@@ -57,7 +61,54 @@ const MAIN = ['lunch', 'dinner'];
 const B = ['breakfast'];
 const S = ['snack'];
 
+// Cili business lunch and breakfast: weekdays, on the spot. The lunch menu rotates by week.
+const cili = (id, meals, name, price, items, extra = {}) => ({
+  id, name, price, items, places: ['cili'], meals, days: [1, 2, 3, 4, 5],
+  source: { kind: 'estimate', url: CILI_URL }, ...extra,
+});
+const ciliNote = 'по будням 12–16, меню меняется по неделям';
+
+// Gan Bei business lunch: weekdays 11–16, not delivered, from 8 EUR per person.
+const ganbei = (id, day, name, price, items, extra = {}) => ({
+  id, name, price, items, places: ['ganbei'], meals: ['lunch'], days: [day], side: 1,
+  from: '2026-12-14', until: '2026-12-18', remove: ['обед по будням 11–16, только на месте'],
+  source: { kind: 'estimate', url: GANBEI_URL }, ...extra,
+});
+const eggRice = i('Рис с яйцом и горошком', 200, 320, 8, 8);
+
 export const SETS = [
+  cili('s-c-karbonade', ['lunch'], 'Обед: куриное филе с ананасом и сыром + рис + салат', 6.65,
+    [i('Vistas filejas karbonāde ar ananasiem un sieru', 160, 380, 34, 22), i('Balto un savvaļas rīsu maisījums', 150, 200, 4, 2), i('Svaigu dārzeņu salāti', 120, 90, 1.5, 7)],
+    { side: 1, remove: [ciliNote], removable: { tomato: 'вынуть помидоры из салата' } }),
+  cili('s-c-cod', ['lunch'], 'Обед: треска с йогуртовым соусом + картофель + салаты', 6.65,
+    [i('Cepta mencas fileja ar pesto-jogurta mērci', 170, 260, 30, 13), i('Vārīti un apcepti kartupeļi', 200, 210, 4, 6), i('Kāpostu un biešu salāti', 150, 150, 2, 10)],
+    { side: 1, has: ['fish'], remove: [ciliNote] }),
+  cili('s-c-strips', ['lunch'], 'Обед: курица в кисло-сладком соусе с лапшой', 6.1,
+    [i('Vistas filejas strēmeles ar olu nūdelēm', 350, 560, 32, 15)],
+    { remove: [ciliNote], removable: { zucchini: 'вынуть кабачки' } }),
+  { id: 's-c-caesar', name: 'Салат Цезарь с курицей', price: 6.59, places: ['cili', 'delivery'], meals: ['lunch', 'dinner'],
+    items: [i('Cēzara salāti ar vistas gaļu', 280, 480, 33, 30)], source: { kind: 'estimate', url: CILI_WOLT_URL } },
+  cili('s-c-omelet', ['breakfast'], 'Завтрак: омлет + тосты + салат (до 12:00)', 7,
+    [i('Omlete, 2 olas', 130, 220, 14, 17), i('Grauzdēti tosti', 50, 130, 4, 2), i('Svaigu dārzeņu salāti', 100, 80, 1, 6)],
+    { remove: ['не берите майонезный соус'], removable: { tomato: 'вынуть помидоры из салата' } }),
+  cili('s-c-oats', ['breakfast'], 'Завтрак: овсянка с вишнёвым соусом (до 12:00)', 4,
+    [i('Auzu pārslu biezputra ar ķiršu mērci', 300, 330, 10, 8)]),
+
+  ganbei('s-g-mon', 1, 'Понедельник: курица в кисло-сладком соусе + рис + суп', 9.5,
+    [i('Vistas gaļa saldskābā mērcē', 220, 380, 30, 14), eggRice, i('Gaišā zupa', 300, 60, 3, 2)], { has: ['mushroom'] }),
+  ganbei('s-g-tue', 2, 'Вторник: курица Кунг Пао + рис + суп с курицей', 10,
+    [i('Vistas fileja Kung Pao', 220, 420, 34, 24), eggRice, i('Skābi asā zupa ar vistu', 300, 150, 10, 6)], { has: ['mushroom'] }),
+  ganbei('s-g-wed', 3, 'Среда: курица с кешью + рис басмати + суп с лапшой', 9.5,
+    [i('Vistas gaļa ar Indijas riekstiem', 220, 450, 33, 26), i('Tvaicēti rīsi Basmati', 200, 260, 5, 1), i('Vistas zupa ar olu nūdelēm', 300, 220, 14, 6)]),
+  ganbei('s-g-thu', 4, 'Четверг: курица по-сингапурски + рис с овощами + мисо', 9.5,
+    [i('Vistas gaļa Singapūras gaumē', 220, 330, 32, 14), i('Rīsi ar dārzeņiem', 200, 290, 6, 6), i('Miso ar tamago un rīsiem', 300, 140, 7, 5)], { has: ['mushroom'] }),
+  ganbei('s-g-fri', 5, 'Пятница: роллы с лососем и креветками + мисо', 10,
+    [i('Yukka maki', 220, 420, 18, 14), i('Miso ar jūras veltēm', 300, 110, 9, 3)], { has: ['fish'], side: undefined, limit: 'sushi' }),
+  // Shown once the dated week above is over.
+  { id: 's-g-lunch', name: 'Обед Gan Bei: блюдо из курицы с рисом + суп', price: 9.5, places: ['ganbei'], meals: ['lunch'], days: [1, 2, 3, 4, 5], from: '2026-12-19', side: 1,
+    items: [i('Блюдо дня из курицы', 220, 400, 31, 18), i('Рис', 200, 300, 6, 5), i('Суп дня', 300, 130, 8, 4)],
+    remove: ['по будням 11–16, только на месте; блюда меняются каждый день'], source: { kind: 'estimate', url: GANBEI_URL } },
+
   lido('s-l-fillet-ragu', 'Филе гриль + бататное рагу + капуста', 9.2, [main('lm-fillet'), side(0), salad(0)]),
   lido('s-l-shashlik-potato', 'Шашлык куриный + картофель + свёкла', 8.55, [main('lm-shashlik'), side(1), salad(1)]),
   lido('s-l-satigais', 'Комплект SĀTĪGAIS: филе гриль', 8.75, [main('lm-fillet'), wedges, salad(2)], { remove: ['не берите чесночный соус'] }),
