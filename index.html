@@ -32,6 +32,12 @@
       </div>
     </section>
 
+    <section class="card week">
+      <div class="split"><span>Обеды и ужины за 7 дней</span><b id="week-spent"></b></div>
+      <div class="bar"><i id="week-bar"></i></div>
+      <div class="split"><span id="week-note"></span><span>без платы за доставку</span></div>
+    </section>
+
     <h2>Что едим?</h2>
     <div id="meals"></div>
     <button id="open-quick" type="button" class="primary">Записать еду</button>
@@ -172,6 +178,7 @@
             <option value="sushi">Суши: 2 раза в 7 дней</option>
             <option value="pizza">Пицца: 1 раз в 7 дней</option>
             <option value="burger">Бургер: 1 раз в 7 дней</option>
+            <option value="fastfood">Фастфуд: 2 раза в 7 дней</option>
           </select>
         </label>
       </div>
@@ -197,6 +204,10 @@
       <label>
         Белок в день, г
         <input type="text" autocomplete="off" id="set-protein" inputmode="numeric" required>
+      </label>
+      <label>
+        Обеды и ужины за 7 дней, €
+        <input type="text" autocomplete="off" id="set-week" inputmode="decimal" required>
       </label>
       <fieldset id="set-days">
         <legend>Тренировочные дни</legend>

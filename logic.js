@@ -70,6 +70,7 @@ export function addEntry(state, entryData, at) {
     protein: entryData.protein,
     factor: entryData.factor,
     ...(entryData.meal && { meal: entryData.meal }),
+    ...(typeof entryData.price === 'number' && { price: entryData.price }),
   };
   return {
     ...state,
@@ -164,7 +165,20 @@ export function parseNumber(text) {
   return Number.isFinite(num) ? num : null;
 }
 
-export const LIMITS = { sushi: 2, pizza: 1, burger: 1 };
+export const LIMITS = { sushi: 2, pizza: 1, burger: 1, fastfood: 2 };
+
+export const WEEK_BUDGET = 70;
+
+// Money for lunches and dinners in the last 7 days, today included.
+export function weekSpend(state, todayKey) {
+  const d = new Date(todayKey + 'T00:00:00');
+  d.setDate(d.getDate() - 6);
+  const first = dateKey(d);
+  const total = state.entries
+    .filter((e) => e.date >= first && e.date <= todayKey && ['lunch', 'dinner'].includes(mealOf(e)))
+    .reduce((sum, e) => sum + (e.price ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
 
 // How often a limited food was logged in the last 7 days (today included).
 export function limitStatus(state, catalog, item, todayKey) {
@@ -308,6 +322,7 @@ export function setsFor(sets, { meal, place, budget, excluded, key }) {
       return { set, items, halved, notes, fits: totals.kcal <= roomFor(budget), ...totals };
     })
     .sort((a, b) => b.fits - a.fits
+      || Number(a.set.limit === 'fastfood') - Number(b.set.limit === 'fastfood')
       || Number(a.set.has?.includes('fish') ?? false) - Number(b.set.has?.includes('fish') ?? false)
       || b.protein - a.protein || a.fat - b.fat);
 }
@@ -321,7 +336,7 @@ export function addOns(menu, main, budget, excluded) {
       const extras = side ? [side, salad] : [salad];
       const totals = totalsOf([main.item, ...extras.map((x) => x.item)]);
       if (totals.kcal <= roomFor(budget)) {
-        found.push({ name: extras.map((x) => x.item.name).join(' + '), price: round1(extras.reduce((s, x) => s + x.price, main.price)), withSide: !!side, ...totals });
+        found.push({ name: extras.map((x) => x.item.name).join(' + '), price: Math.round(extras.reduce((s, x) => s + x.price, main.price) * 100) / 100, withSide: !!side, ...totals });
       }
     }
   }

@@ -186,3 +186,5 @@ h2[autofocus]:focus { outline: none; }
 .addon summary::after { content: "▾"; color: var(--acc); }
 .addon[open] summary { margin-bottom: 4px; }
 .addon[open] summary::after { content: "▴"; }
+.week { margin-top: 10px; padding: 12px 16px; }
+.week .bar { margin: 6px 0; }

@@ -1,7 +1,7 @@
 import { dateKey, dayRecord, setDayType, addEntry, removeEntry, dayTotals, portion, frequentItems, parseNumber,
   limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats,
-  mealBudget, setsFor, addOns, excludedByName } from "./logic.js";
-import { SETS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
+  mealBudget, setsFor, addOns, excludedByName, weekSpend, WEEK_BUDGET } from "./logic.js";
+import { SETS, SALADS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
 import { load, save, exportText, parseImport } from "./store.js";
 import { CATALOG } from "./catalog.js";
 
@@ -25,6 +25,8 @@ const excluded = () => state.settings.excluded ?? DEFAULT_EXCLUDED;
 const limitFor = (item, key) => limitStatus(state, [...foods(), ...SETS], item, key);
 const budgetFor = (id, key) => mealBudget(state, id, key, new Date().getHours());
 const today = () => dateKey(new Date());
+const weekBudget = () => state.settings.weekBudget ?? WEEK_BUDGET;
+const money = (n) => `${n.toFixed(2).replace(".", ",").replace(",00", "")} €`;
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let state;
@@ -34,6 +36,7 @@ let source = "sets";
 let place = "";
 let mainId = "";
 let addOnOpen = false;
+let saladOpen = false;
 let periodDays = 7;
 let activeItem = null;
 let formTarget = null;
@@ -133,16 +136,22 @@ function renderToday() {
   $("protein-bar").style.transform = `scaleX(${Math.min(1, totals.eatenProtein / rec.proteinTarget)})`;
   $("view-today").classList.toggle("over", left < 0);
 
+  const spent = weekSpend(state, key);
+  $("week-spent").textContent = `${money(spent)} из ${money(weekBudget())}`;
+  $("week-note").textContent = spent > weekBudget() ? `сверх на ${money(Math.round((spent - weekBudget()) * 100) / 100)}` : `ещё ${money(Math.round((weekBudget() - spent) * 100) / 100)}`;
+  $("week-bar").style.transform = `scaleX(${Math.min(1, spent / weekBudget())})`;
+
   const entries = state.entries.filter((e) => e.date === key);
   $("meals").replaceChildren(...Object.entries(MEAL_NAMES).map(([id, name]) => {
     const mine = entries.filter((e) => mealOf(e) === id);
-    const fits = setsFor(SETS, { meal: id, budget: budgetFor(id, key), excluded: excluded(), key }).filter((f) => f.fits).length;
+    const fits = setsFor(SETS, { meal: id, budget: budgetFor(id, key), excluded: excluded(), key }).filter((f) => f.fits && !limitFor(f.set, key)?.nextKey).length;
     const node = button(mine.length ? "meal done" : "meal", undefined, () => {
       meal = id;
       $("search").value = "";
       source = "sets";
       mainId = "";
       addOnOpen = false;
+      saladOpen = false;
       show("meal");
     });
     const note = mine.length
@@ -188,6 +197,7 @@ function setCard(found, key) {
   if (halved) card.append(el("p", "note", `Возьмите половину порции: ${halved}`));
   for (const note of notes) card.append(el("p", "note", note[0].toUpperCase() + note.slice(1)));
   const limit = limitFor(set, key);
+  if (set.limit === "fastfood") card.append(el("p", "note fast", `Фастфуд: за 7 дней ${limit.used} из ${limit.max}`));
   if (limit?.nextKey) card.append(el("p", "note", `Снова можно с ${formatDate(limit.nextKey, { day: "numeric", month: "long" })}`));
   if (!fits) card.append(el("p", "note", "Больше, чем доля этого приёма пищи"));
   const foot = el("div", "foot");
@@ -195,7 +205,7 @@ function setCard(found, key) {
   facts.append(el("b", "", `≈ ${found.kcal} ккал · белок ${Math.round(found.protein)} г`), el("small", "", `жир ${Math.round(found.fat)} г · ${euro(set.price)} · ${set.places.map((p) => PLACES[p]).join(", ")}`));
   const eaten = state.entries.some((e) => e.date === key && e.itemId === set.id && mealOf(e) === meal);
   const add = button(eaten ? "add done" : "add", eaten ? "Съел ✓" : "Съел", () =>
-    record({ ...set, kcal: found.kcal }, { kcal: found.kcal, protein: Math.round(found.protein * 10) / 10, factor: 1 }));
+    record({ ...set, kcal: found.kcal }, { price: set.price, kcal: found.kcal, protein: Math.round(found.protein * 10) / 10, factor: 1 }));
   add.setAttribute("aria-label", `Съел: ${set.name}`);
   foot.append(facts, add);
   card.append(foot);
@@ -227,7 +237,29 @@ function addOnBlock(budget) {
     const info = el("p", "info");
     info.append(el("b", "", extra.name), el("small", "", `всего ≈ ${extra.kcal} ккал · Б ${Math.round(extra.protein)} · Ж ${Math.round(extra.fat)} · ${euro(extra.price)}`));
     const add = button("add", "Съел", () =>
-      record({ id: chosen.id, name: `${chosen.name} + ${extra.name}`, kcal: extra.kcal }, { kcal: extra.kcal, protein: Math.round(extra.protein * 10) / 10, factor: 1 }));
+      record({ id: chosen.id, name: `${chosen.name} + ${extra.name}`, kcal: extra.kcal }, { price: extra.price, kcal: extra.kcal, protein: Math.round(extra.protein * 10) / 10, factor: 1 }));
+    row.append(info, add);
+    box.append(row);
+  }
+  return box;
+}
+
+// Ready salads to put next to a lunch.
+function saladBlock() {
+  const list = SALADS.filter((s) => (!place || s.places.includes(place)) && !(s.has ?? []).some((k) => excluded().includes(k)));
+  if (!list.length) return null;
+  const box = el("details", "card addon");
+  box.open = saladOpen;
+  box.addEventListener("toggle", () => { saladOpen = box.open; });
+  box.append(el("summary", "", "Добавить салат"));
+  for (const s of list) {
+    const row = el("div", "row");
+    const info = el("p", "info");
+    const note = Object.entries(s.removable ?? {}).filter(([k]) => excluded().includes(k)).map(([, n]) => ` · ${n}`).join("");
+    info.append(el("b", "", s.name), el("small", "", `≈ ${s.item.kcal} ккал · ${s.item.grams} г · ${euro(s.price)} · Lido${note}`));
+    const add = button("add", "Съел", () =>
+      record({ id: s.id, name: s.name }, { price: s.price, kcal: s.item.kcal, protein: s.item.protein, factor: 1 }));
+    add.setAttribute("aria-label", `Съел: ${s.name}`);
     row.append(info, add);
     box.append(row);
   }
@@ -236,7 +268,7 @@ function addOnBlock(budget) {
 
 function renderSets(key) {
   const budget = budgetFor(meal, key);
-  $("meal-budget").textContent = `На этот приём пищи: около ${budget} ккал`;
+  $("meal-budget").textContent = `На этот приём пищи: около ${budget} ккал · за 7 дней ${money(weekSpend(state, key))} из ${money(weekBudget())}`;
   $("places").replaceChildren(...[["", "Все"], ...Object.entries(PLACES)].map(([id, name]) => {
     const chip = button("chip", name, () => {
       place = id;
@@ -246,8 +278,10 @@ function renderSets(key) {
     return chip;
   }));
   const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded(), key }).map((found) => setCard(found, key));
-  if ((meal === "lunch" || meal === "dinner") && (place === "" || place === "lido")) blocks.unshift(addOnBlock(budget));
   if (!blocks.length) blocks.push(el("p", "card empty", "Здесь сегодня наборов нет. Выберите другое место."));
+  const salads = meal === "lunch" || meal === "dinner" ? saladBlock() : null;
+  if (salads) blocks.unshift(salads);
+  if ((meal === "lunch" || meal === "dinner") && (place === "" || place === "lido")) blocks.unshift(addOnBlock(budget));
   $("meal-list").replaceChildren(...blocks);
 }
 
@@ -343,7 +377,7 @@ function confirmLimit(item) {
 
 function record(item, p) {
   if (!confirmLimit(item)) return false;
-  const next = addEntry(state, { itemId: item.id, name: item.name, kcal: p.kcal, protein: p.protein, factor: p.factor, meal: view === "meal" ? meal : mealAt(new Date()) }, new Date());
+  const next = addEntry(state, { itemId: item.id, name: item.name, kcal: p.kcal, protein: p.protein, factor: p.factor, price: p.price, meal: view === "meal" ? meal : mealAt(new Date()) }, new Date());
   commit(next);
   render();
   toast(`Записано: ${item.name}, ${p.kcal} ккал`, next.entries.at(-1).id);
@@ -470,6 +504,7 @@ function openSettings() {
   $("set-normal").value = state.settings.normalKcal;
   $("set-gym").value = state.settings.gymKcal;
   $("set-protein").value = state.settings.protein;
+  $("set-week").value = weekBudget();
   for (const box of $("set-days").querySelectorAll("input")) box.checked = state.settings.gymDays.includes(Number(box.value));
   $("settings-error").hidden = true;
   $("settings-dialog").showModal();
@@ -487,9 +522,11 @@ function submitSettings(e) {
   if (!normalKcal || normalKcal < 800 || normalKcal > 6000) return fail("Обычный день: ккал 800–6000");
   if (!gymKcal || gymKcal < 800 || gymKcal > 6000) return fail("День зала: ккал 800–6000");
   if (!protein || protein < 20 || protein > 400) return fail("Белок: 20–400 г");
+  const week = parseNumber($("set-week").value);
+  if (!week || week < 10 || week > 1000) return fail("Бюджет: 10–1000 €");
   const gymDays = [...$("set-days").querySelectorAll("input:checked")].map((box) => Number(box.value));
   const key = today();
-  let next = { ...state, settings: { ...state.settings, normalKcal, gymKcal, protein, gymDays } };
+  let next = { ...state, settings: { ...state.settings, normalKcal, gymKcal, protein, gymDays, weekBudget: week } };
   if (state.days[key]) next = setDayType(next, key, state.days[key].type);
   commit(next);
   $("settings-dialog").close();

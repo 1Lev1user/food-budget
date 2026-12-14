@@ -7,7 +7,7 @@ const RIMI_URL = 'https://www.rimi.lv/e-veikals/';
 const STOCK_URL = 'https://wolt.com/lv/lva/riga/venue/stockmann-riga/items/kulinarija-12';
 const OTHER_URL = 'https://wolt.com/lv/lva/riga';
 
-export const PLACES = { lido: 'Lido', rimi: 'Rimi', stockmann: 'Stockmann', cili: 'Čili Pizza', ganbei: 'Gan Bei', cafe: 'Кафе', delivery: 'Доставка' };
+export const PLACES = { lido: 'Lido', rimi: 'Rimi', stockmann: 'Stockmann', cili: 'Čili Pizza', ganbei: 'Gan Bei', bistro: 'Бистро 3 эт.', cafe: 'Кафе', delivery: 'Доставка' };
 
 export const EXCLUSIONS = {
   offal: 'Печень и субпродукты', zucchini: 'Кабачки', eggplant: 'Баклажаны', tomato: 'Свежие помидоры',
@@ -74,18 +74,28 @@ const ganbei = (id, day, name, price, items, extra = {}) => ({
   from: '2026-12-14', until: '2026-12-18', remove: ['обед по будням 11–16, только на месте'],
   source: { kind: 'estimate', url: GANBEI_URL }, ...extra,
 });
+// limit 'fastfood' (2 in 7 days), chosen by hand: Cili fried strips and sweet-sour noodles,
+// Gan Bei sweet-sour, Kung Pao and cashew chicken. Ready LIDO sets are not limited.
+const FAST = 'fastfood';
+const BISTRO_URL = 'https://origo.lv/';
+const bistro = (id, name, items) => ({
+  id, name, price: 6, items, places: ['bistro'], meals: ['lunch'], side: 1,
+  remove: ['горячее, гарнир и салат выбираете на месте'], source: { kind: 'estimate', url: BISTRO_URL },
+});
 const eggRice = i('Рис с яйцом и горошком', 200, 320, 8, 8);
 
 export const SETS = [
-  cili('s-c-karbonade', ['lunch'], 'Обед: куриное филе с ананасом и сыром + рис + салат', 6.65,
+  cili('s-c-karbonade', ['lunch'], 'Обед: куриное филе с ананасом и сыром + рис + салат', 5.99,
     [i('Vistas filejas karbonāde ar ananasiem un sieru', 160, 380, 34, 22), i('Balto un savvaļas rīsu maisījums', 150, 200, 4, 2), i('Svaigu dārzeņu salāti', 120, 90, 1.5, 7)],
-    { side: 1, remove: [ciliNote], removable: { tomato: 'вынуть помидоры из салата' } }),
-  cili('s-c-cod', ['lunch'], 'Обед: треска с йогуртовым соусом + картофель + салаты', 6.65,
+    { side: 1, remove: [ciliNote, 'цена с картой TIAMO'], removable: { tomato: 'вынуть помидоры из салата' } }),
+  cili('s-c-cod', ['lunch'], 'Обед: треска с йогуртовым соусом + картофель + салаты', 5.99,
     [i('Cepta mencas fileja ar pesto-jogurta mērci', 170, 260, 30, 13), i('Vārīti un apcepti kartupeļi', 200, 210, 4, 6), i('Kāpostu un biešu salāti', 150, 150, 2, 10)],
-    { side: 1, has: ['fish'], remove: [ciliNote] }),
-  cili('s-c-strips', ['lunch'], 'Обед: курица в кисло-сладком соусе с лапшой', 6.1,
+    { side: 1, has: ['fish'], remove: [ciliNote, 'цена с картой TIAMO'] }),
+  cili('s-c-strips', ['lunch'], 'Обед: курица в кисло-сладком соусе с лапшой', 5.49,
     [i('Vistas filejas strēmeles ar olu nūdelēm', 350, 560, 32, 15)],
-    { remove: [ciliNote], removable: { zucchini: 'вынуть кабачки' } }),
+    { limit: FAST, remove: [ciliNote, 'цена с картой TIAMO'], removable: { zucchini: 'вынуть кабачки' } }),
+  { id: 's-c-strips-salad', name: 'Салат с хрустящими куриными палочками', price: 5.99, places: ['cili', 'delivery'], meals: ['lunch', 'dinner'], limit: FAST,
+    items: [i('Salāti ar kraukšķīgajiem vistas stienīšiem', 300, 520, 28, 33)], removable: { tomato: 'вынуть помидоры черри' }, source: { kind: 'estimate', url: CILI_WOLT_URL } },
   { id: 's-c-caesar', name: 'Салат Цезарь с курицей', price: 6.59, places: ['cili', 'delivery'], meals: ['lunch', 'dinner'],
     items: [i('Cēzara salāti ar vistas gaļu', 280, 480, 33, 30)], source: { kind: 'estimate', url: CILI_WOLT_URL } },
   cili('s-c-omelet', ['breakfast'], 'Завтрак: омлет + тосты + салат', 7,
@@ -95,11 +105,11 @@ export const SETS = [
     [i('Auzu pārslu biezputra ar ķiršu mērci', 300, 330, 10, 8)], { days: undefined, remove: ['по будням до 12:00, в выходные до 14:00'] }),
 
   ganbei('s-g-mon', 1, 'Понедельник: курица в кисло-сладком соусе + рис + суп', 9.5,
-    [i('Vistas gaļa saldskābā mērcē', 220, 380, 30, 14), eggRice, i('Gaišā zupa', 300, 60, 3, 2)], { has: ['mushroom'] }),
+    [i('Vistas gaļa saldskābā mērcē', 220, 380, 30, 14), eggRice, i('Gaišā zupa', 300, 60, 3, 2)], { has: ['mushroom'], limit: FAST }),
   ganbei('s-g-tue', 2, 'Вторник: курица Кунг Пао + рис + суп с курицей', 10,
-    [i('Vistas fileja Kung Pao', 220, 420, 34, 24), eggRice, i('Skābi asā zupa ar vistu', 300, 150, 10, 6)], { has: ['mushroom'] }),
+    [i('Vistas fileja Kung Pao', 220, 420, 34, 24), eggRice, i('Skābi asā zupa ar vistu', 300, 150, 10, 6)], { has: ['mushroom'], limit: FAST }),
   ganbei('s-g-wed', 3, 'Среда: курица с кешью + рис басмати + суп с лапшой', 9.5,
-    [i('Vistas gaļa ar Indijas riekstiem', 220, 450, 33, 26), i('Tvaicēti rīsi Basmati', 200, 260, 5, 1), i('Vistas zupa ar olu nūdelēm', 300, 220, 14, 6)], { has: ['mushroom'] }),
+    [i('Vistas gaļa ar Indijas riekstiem', 220, 450, 33, 26), i('Tvaicēti rīsi Basmati', 200, 260, 5, 1), i('Vistas zupa ar olu nūdelēm', 300, 220, 14, 6)], { has: ['mushroom'], limit: FAST }),
   ganbei('s-g-thu', 4, 'Четверг: курица по-сингапурски + рис с овощами + мисо', 9.5,
     [i('Vistas gaļa Singapūras gaumē', 220, 330, 32, 14), i('Rīsi ar dārzeņiem', 200, 290, 6, 6), i('Miso ar tamago un rīsiem', 300, 140, 7, 5)], { has: ['mushroom'] }),
   ganbei('s-g-fri', 5, 'Пятница: роллы с лососем и креветками + мисо', 10,
@@ -108,6 +118,14 @@ export const SETS = [
   { id: 's-g-lunch', name: 'Обед Gan Bei: блюдо из курицы с рисом + суп', price: 9.5, places: ['ganbei'], meals: ['lunch'], days: [1, 2, 3, 4, 5], from: '2026-12-19', side: 1,
     items: [i('Блюдо дня из курицы', 220, 400, 31, 18), i('Рис', 200, 300, 6, 5), i('Суп дня', 300, 130, 8, 4)],
     remove: ['по будням 11–16, только на месте; блюда меняются каждый день'], source: { kind: 'estimate', url: GANBEI_URL } },
+
+  bistro('s-bi-chicken', 'Курица + рис + морковный салат',
+    [i('Горячее из курицы', 180, 320, 34, 17), i('Рис', 200, 260, 5, 1), i('Морковный салат', 100, 130, 3, 8)]),
+  bistro('s-bi-stew', 'Мясное рагу + картофель + свёкла или капуста',
+    [i('Мясное рагу', 250, 350, 26, 21), i('Картофель', 200, 190, 5, 3), i('Свекольный салат', 100, 90, 2, 4)]),
+
+  { id: 's-l-caesar', name: 'Салат Цезарь с курицей (готовый)', price: 6.15, places: ['lido', 'delivery'], meals: ['lunch', 'dinner'],
+    items: [i('Cēzara salāti ar cāļa krūtiņu', 240, 380, 27, 25)], removable: { tomato: 'вынуть помидоры черри' }, source: { kind: 'estimate', url: LIDO_URL } },
 
   lido('s-l-fillet-ragu', 'Филе гриль + бататное рагу + капуста', 9.2, [main('lm-fillet'), side(0), salad(0)]),
   lido('s-l-shashlik-potato', 'Шашлык куриный + картофель + свёкла', 8.55, [main('lm-shashlik'), side(1), salad(1)]),
@@ -164,4 +182,16 @@ export const SETS = [
   shop('rimi', 's-k-pudding', S, 'Протеиновый пудинг', 1.59, [i('Pudiņš Fit!', 150, 152, 15, 2.5)], { has: ['dairy'] }),
   shop('rimi', 's-k-bar', S, 'Протеиновый батончик Go On', 1.89, [i('Go On Double Chocolate', 45, 185, 15, 6.5)]),
   shop('stockmann', 's-k-gyros', S, 'Куриный гирос, 120 г', 1.79, [i('Vistas giross (на вес)', 120, 168, 26, 4.8)]),
+];
+
+// Ready salads to add to a lunch or dinner.
+const lidoSalad = (id, name, price, item, extra = {}) => ({ id, name, price, item, places: ['lido', 'delivery'], ...extra });
+export const SALADS = [
+  lidoSalad('x-cabbage', 'Салат из свежей капусты', 1.2, i('Svaigu kāpostu salāti', 100, 70, 1.5, 4)),
+  lidoSalad('x-beet', 'Свекольный с огурцами', 1.2, i('Biešu salāti', 100, 90, 2, 4)),
+  lidoSalad('x-carrot', 'Морковный с семечками', 1.2, i('Burkānu salāti', 100, 130, 3, 8)),
+  lidoSalad('x-carrot-asia', 'Морковь по-азиатски', 1.2, i('Burkānu salāti Āzijas gaumē', 100, 100, 1.5, 6)),
+  lidoSalad('x-radish', 'Салат из редьки со сметаной', 1.55, i('Rutku salāti', 100, 80, 2, 5), { has: ['dairy'] }),
+  lidoSalad('x-bulgur', 'Булгур с фетой и манго', 4.4, i('Bulgura salāti', 250, 390, 11, 18), { has: ['dairy'] }),
+  lidoSalad('x-batat', 'Салат с бататом и свёклой', 5.35, i('Salāti ar batāti', 270, 400, 7, 25), { removable: { tomato: 'вынуть помидоры' } }),
 ];

@@ -1,5 +1,5 @@
 // Offline shell. Raise VERSION when any file in SHELL changes.
-const VERSION = 'food-budget-v17';
+const VERSION = 'food-budget-v18';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logic.js', 'store.js', 'catalog.js', 'sets.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png'];
 

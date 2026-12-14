@@ -32,6 +32,7 @@ function validateSettings(s) {
   for (const d of s.gymDays) {
     if (!Number.isInteger(d) || d < 0 || d > 6) return false;
   }
+  if (s.weekBudget !== undefined && !isFinitePositive(s.weekBudget)) return false;
   return s.excluded === undefined || (Array.isArray(s.excluded) && s.excluded.every((k) => typeof k === "string"));
 }
 
@@ -53,6 +54,7 @@ function validateEntry(e) {
   if (!isFiniteNonNegative(e.kcal)) return false;
   if (!isFiniteNonNegative(e.protein)) return false;
   if (typeof e.factor !== "number" || !isFinite(e.factor)) return false;
+  if (e.price !== undefined && !isFiniteNonNegative(e.price)) return false;
   return true;
 }
 
