@@ -1,5 +1,5 @@
 import { dateKey, dayRecord, setDayType, addEntry, removeEntry, dayTotals, portion, frequentItems, parseNumber,
-  limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats,
+  limitStatus, setTone, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats,
   mealBudget, setsFor, addOns, excludedByName, weekSpend, WEEK_BUDGET, alternatives, swapSet } from "./logic.js";
 import { SETS, SWAPS, SALADS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
 import { load, save, exportText, parseImport } from "./store.js";
@@ -193,7 +193,7 @@ const euro = (price) => (price === null ? "цена не найдена" : `${pr
 function setCard(found, key) {
   const { set, items, notes, fits } = found;
   const original = SETS.find((s) => s.id === set.id);
-  const card = el("article", fits ? "card set" : "card set big");
+  const card = el("article", ["card set", fits ? "" : "big", setTone(set, found)].filter(Boolean).join(" "));
   const parts = el("ul", "parts");
   parts.append(...items.map((item, index) => {
     const line = el("li", "", `${item.name}, ${item.grams} г`);

@@ -300,6 +300,13 @@ const totalsOf = (items) => ({ kcal: Math.round(sum(items, 'kcal')), protein: su
 // A meal may run a little over its share before it counts as too big.
 const roomFor = (budget) => budget * 1.1;
 
+// Card colour, chosen by the owner: 'bad' for limited, fatty or protein-poor sets, 'good' for lean protein.
+export function setTone(set, { kcal, protein, fat }) {
+  const density = (protein / kcal) * 100;
+  if (set.limit || fat > 25 || density < 5) return 'bad';
+  return fat <= 20 && density >= 7 ? 'good' : '';
+}
+
 // Weekday lunches carry their days and the week they were published for.
 function served(set, key) {
   if (!key) return true;

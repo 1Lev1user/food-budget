@@ -1,12 +1,12 @@
 :root {
   --bg: #f7f4f5; --card: #fff; --ink: #22171b; --dim: #6e6064; --line: #ebe4e6;
-  --acc: #8c2846; --acc-2: #c4526f; --soft: #f7e8ec; --on-acc: #fff; --bad: #c0341d;
+  --acc: #8c2846; --acc-2: #c4526f; --soft: #f7e8ec; --on-acc: #fff; --bad: #c0341d; --good-bg: #eaf6e6; --warn-bg: #fdf5d6;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #161013; --card: #221a1d; --ink: #f6eff1; --dim: #b3a2a7; --line: #362a2e; --acc: #e0718e; --acc-2: #f09ab0; --soft: #3b222a; --on-acc: #24060f; --bad: #ff7b63; }
+  :root { --bg: #161013; --card: #221a1d; --ink: #f6eff1; --dim: #b3a2a7; --line: #362a2e; --acc: #e0718e; --acc-2: #f09ab0; --soft: #3b222a; --on-acc: #24060f; --bad: #ff7b63; --good-bg: #1c2a1b; --warn-bg: #2e2714; }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
@@ -171,6 +171,8 @@ h2[autofocus]:focus { outline: none; }
 .chip[aria-pressed="true"] { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
 #meal-budget { color: var(--dim); font-size: 13px; margin-top: 10px; }
 .set, .addon { padding: 14px; margin-top: 10px; }
+.set.good { background: var(--good-bg); }
+.set.bad { background: var(--warn-bg); }
 .set h3 { font-size: 16px; line-height: 1.3; margin-bottom: 8px; }
 .parts { list-style: none; font-size: 14px; }
 .parts li { padding: 2px 0; }
