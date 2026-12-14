@@ -82,6 +82,10 @@ const bistro = (id, name, items) => ({
   id, name, price: 6, items, places: ['bistro'], meals: ['lunch'], side: 1,
   remove: ['горячее, гарнир и салат выбираете на месте'], source: { kind: 'estimate', url: BISTRO_URL },
 });
+const gbSalad = (id, name, price, item, extra = {}) => ({
+  id, name, price, items: [item], places: ['ganbei'], meals: ['lunch', 'dinner'],
+  source: { kind: 'estimate', url: 'https://ganbei.lv/salads.84.pg?l=en' }, ...extra,
+});
 const eggRice = i('Рис с яйцом и горошком', 200, 320, 8, 8);
 
 export const SETS = [
@@ -126,6 +130,14 @@ export const SETS = [
 
   { id: 's-l-caesar', name: 'Салат Цезарь с курицей (готовый)', price: 6.15, places: ['lido', 'delivery'], meals: ['lunch', 'dinner'],
     items: [i('Cēzara salāti ar cāļa krūtiņu', 240, 380, 27, 25)], removable: { tomato: 'вынуть помидоры черри' }, source: { kind: 'estimate', url: LIDO_URL } },
+
+  gbSalad('s-gs-chicken-caesar', 'Салат Цезарь с курицей (Gan Bei)', 10.8, i('Caesar with chicken', 300, 500, 32, 32)),
+  gbSalad('s-gs-thai', 'Тайский салат с курицей и ананасом', 11.2, i('Thai chicken salad', 300, 450, 28, 22)),
+  gbSalad('s-gs-prawn', 'Салат с тигровыми креветками', 12.4, i('Tiger prawn salad', 280, 300, 22, 16), { has: ['fish'] }),
+  gbSalad('s-gs-prawn-caesar', 'Цезарь с тигровыми креветками', 12.1, i('Caesar with tiger prawns', 300, 450, 24, 30), { has: ['fish'] }),
+  gbSalad('s-gs-salmon', 'Татаки из лосося с корнем лотоса', 12.5, i('Salmon tataki salad', 280, 400, 24, 24), { has: ['fish'] }),
+  gbSalad('s-gs-tuna', 'Татаки из тунца с корнем лотоса', 13.2, i('Tuna tataki salad', 280, 320, 30, 14), { has: ['fish'] }),
+  gbSalad('s-gs-duck', 'Салат с уткой унаги, яблоком и клубникой', 13.8, i('Unagi duck salad', 300, 520, 24, 30)),
 
   lido('s-l-fillet-ragu', 'Филе гриль + бататное рагу + капуста', 9.2, [main('lm-fillet'), side(0), salad(0)]),
   lido('s-l-shashlik-potato', 'Шашлык куриный + картофель + свёкла', 8.55, [main('lm-shashlik'), side(1), salad(1)]),
