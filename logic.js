@@ -256,3 +256,63 @@ export function periodStats(state, todayKey, length) {
     balance: round1(logged.reduce((sum, d) => sum + d.limit - d.eaten, 0)),
   };
 }
+
+export const MEAL_SHARE = { breakfast: 0.2, lunch: 0.35, dinner: 0.35, snack: 0.1 };
+
+// What is left today, split over the meals that are not eaten yet.
+export function mealBudget(state, meal, key) {
+  const left = Math.max(0, dayTotals(state, key).leftKcal);
+  const eaten = new Set(state.entries.filter((e) => e.date === key).map(mealOf));
+  const open = MEALS.filter((m) => m === meal || !eaten.has(m));
+  return Math.round((left * MEAL_SHARE[meal]) / open.reduce((sum, m) => sum + MEAL_SHARE[m], 0));
+}
+
+const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свинин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|lasi/i, mushroom: /гриб/i };
+
+export function excludedByName(item, excluded) {
+  return excluded.some((key) => NAME_STEMS[key]?.test(item.name));
+}
+
+const sum = (items, field) => round1(items.reduce((total, item) => total + item[field], 0));
+const totalsOf = (items) => ({ kcal: Math.round(sum(items, 'kcal')), protein: sum(items, 'protein'), fat: sum(items, 'fat') });
+// A meal may run a little over its share before it counts as too big.
+const roomFor = (budget) => budget * 1.1;
+
+export function setsFor(sets, { meal, place, budget, excluded }) {
+  return sets
+    .filter((s) => s.meals.includes(meal) && (!place || s.places.includes(place)))
+    .filter((s) => !(s.has ?? []).some((key) => excluded.includes(key)))
+    .map((set) => {
+      let items = set.items;
+      let halved = null;
+      const side = set.items[set.side];
+      if (side && totalsOf(items).kcal > roomFor(budget)) {
+        halved = side.name;
+        items = items.map((item) => (item === side
+          ? { ...item, grams: Math.round(item.grams / 2), kcal: Math.round(item.kcal / 2), protein: item.protein / 2, fat: item.fat / 2 }
+          : item));
+      }
+      const totals = totalsOf(items);
+      const notes = [...(set.remove ?? []), ...Object.entries(set.removable ?? {}).filter(([key]) => excluded.includes(key)).map(([, note]) => note)];
+      return { set, items, halved, notes, fits: totals.kcal <= roomFor(budget), ...totals };
+    })
+    .sort((a, b) => b.fits - a.fits
+      || Number(a.set.has?.includes('fish') ?? false) - Number(b.set.has?.includes('fish') ?? false)
+      || b.protein - a.protein || a.fat - b.fat);
+}
+
+// Side and salad for a main dish already taken: the three leanest that still fit.
+export function addOns(menu, main, budget, excluded) {
+  const allowed = (list) => list.filter((x) => !(x.has ?? []).some((key) => excluded.includes(key)));
+  const found = [];
+  for (const side of [...allowed(menu.sides), null]) {
+    for (const salad of allowed(menu.salads)) {
+      const extras = side ? [side, salad] : [salad];
+      const totals = totalsOf([main.item, ...extras.map((x) => x.item)]);
+      if (totals.kcal <= roomFor(budget)) {
+        found.push({ name: extras.map((x) => x.item.name).join(' + '), price: round1(extras.reduce((s, x) => s + x.price, main.price)), withSide: !!side, ...totals });
+      }
+    }
+  }
+  return found.sort((a, b) => b.withSide - a.withSide || a.fat - b.fat || b.kcal - a.kcal).slice(0, 3);
+}

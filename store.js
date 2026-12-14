@@ -32,7 +32,7 @@ function validateSettings(s) {
   for (const d of s.gymDays) {
     if (!Number.isInteger(d) || d < 0 || d > 6) return false;
   }
-  return true;
+  return s.excluded === undefined || (Array.isArray(s.excluded) && s.excluded.every((k) => typeof k === "string"));
 }
 
 function validateDayRecord(dr) {

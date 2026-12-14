@@ -41,9 +41,12 @@
   <main id="view-meal" class="view" hidden>
     <div class="head"><button type="button" id="back" aria-label="Назад">‹</button><h1 id="meal-title"></h1><span id="meal-left"></span></div>
     <div class="seg" id="source" role="group" aria-label="Откуда еда">
-      <button type="button" data-source="bought">Покупное</button>
+      <button type="button" data-source="sets">Наборы</button>
+      <button type="button" data-source="bought">Отдельно</button>
       <button type="button" data-source="cooked">Готовлю сам</button>
     </div>
+    <div id="places" role="group" aria-label="Где беру"></div>
+    <p id="meal-budget"></p>
     <input type="search" id="search" placeholder="Поиск">
     <div id="meal-list"></div>
     <button id="add-food" type="button">Добавить блюдо в список</button>
@@ -99,6 +102,14 @@
     </form>
   </dialog>
 
+  <dialog id="excluded-dialog">
+    <form id="excluded-form">
+      <h2 tabindex="-1" autofocus>Что вы не едите?</h2>
+      <p>Наборы с этим не покажу. Если это можно вынуть из блюда, напишу «вынуть».</p>
+      <fieldset id="excluded-list"></fieldset>
+      <div class="dialog-actions"><button type="submit">Сохранить</button></div>
+    </form>
+  </dialog>
   <dialog id="portion-dialog">
     <h2 id="portion-title"></h2>
     <p id="portion-facts"></p>
@@ -202,6 +213,7 @@
         <button type="submit">Сохранить</button>
         <button type="button" id="settings-cancel">Отмена</button>
         <button type="button" id="export">Экспорт</button>
+        <button type="button" id="open-excluded">Что я не ем</button>
         <button type="button" id="restore-foods">Вернуть удалённые блюда</button>
         <label>
           Импорт

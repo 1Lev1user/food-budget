@@ -1,5 +1,7 @@
 import { dateKey, dayRecord, setDayType, addEntry, removeEntry, dayTotals, portion, frequentItems, parseNumber,
-  limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats } from "./logic.js";
+  limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats,
+  mealBudget, setsFor, addOns, excludedByName } from "./logic.js";
+import { SETS, LIDO, PLACES, EXCLUSIONS, DEFAULT_EXCLUDED } from "./sets.js";
 import { load, save, exportText, parseImport } from "./store.js";
 import { CATALOG } from "./catalog.js";
 
@@ -18,13 +20,17 @@ const ICONS = {
 
 const $ = (id) => document.getElementById(id);
 const foods = () => allFoods(CATALOG, state);
+const excluded = () => state.settings.excluded ?? DEFAULT_EXCLUDED;
 const today = () => dateKey(new Date());
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let state;
 let view = "today";
 let meal = "lunch";
-let source = "bought";
+let source = "sets";
+let place = "";
+let mainId = "";
+let addOnOpen = false;
 let periodDays = 7;
 let activeItem = null;
 let formTarget = null;
@@ -127,15 +133,18 @@ function renderToday() {
   const entries = state.entries.filter((e) => e.date === key);
   $("meals").replaceChildren(...Object.entries(MEAL_NAMES).map(([id, name]) => {
     const mine = entries.filter((e) => mealOf(e) === id);
-    const fits = mealItems(foods(), id).filter((i) => i.kcal <= left && !limitStatus(state, foods(), i, key)?.nextKey).length;
+    const fits = setsFor(SETS, { meal: id, budget: mealBudget(state, id, key), excluded: excluded() }).length;
     const node = button(mine.length ? "meal done" : "meal", undefined, () => {
       meal = id;
       $("search").value = "";
+      source = "sets";
+      mainId = "";
+      addOnOpen = false;
       show("meal");
     });
     const note = mine.length
       ? `${mine.length === 1 ? mine[0].name : `${mine.length} блюда`}, ${Math.round(mine.reduce((s, e) => s + e.kcal, 0))} ккал`
-      : fits ? `Вариантов: ${fits}` : "Ничего не влезает";
+      : left > 0 ? `Наборов: ${fits}` : "Лимит дня набран";
     node.append(icon(ICONS[id]), el("b", "", name), el("small", "", note));
     return node;
   }));
@@ -165,6 +174,81 @@ function group(title, items, left, key) {
   return [el("h2", "", title), list];
 }
 
+const limitOf = (set, key) => (set.limit ? limitStatus(state, [...foods(), ...SETS], set, key) : null);
+const euro = (price) => (price === null ? "цена не найдена" : `${price.toFixed(2).replace(".", ",")} €`);
+
+function setCard(found, key) {
+  const { set, items, notes, halved, fits } = found;
+  const card = el("article", fits ? "card set" : "card set big");
+  const parts = el("ul", "parts");
+  parts.append(...items.map((item) => el("li", "", `${item.name}, ${item.grams} г`)));
+  card.append(el("h3", "", set.name), parts);
+  if (halved) card.append(el("p", "note", `Возьмите половину порции: ${halved}`));
+  for (const note of notes) card.append(el("p", "note", note[0].toUpperCase() + note.slice(1)));
+  const limit = limitOf(set, key);
+  if (limit?.nextKey) card.append(el("p", "note", `Снова можно с ${formatDate(limit.nextKey, { day: "numeric", month: "long" })}`));
+  if (!fits) card.append(el("p", "note", "Больше, чем доля этого приёма пищи"));
+  const foot = el("div", "foot");
+  const facts = el("p", "facts");
+  facts.append(el("b", "", `≈ ${found.kcal} ккал · белок ${Math.round(found.protein)} г`), el("small", "", `жир ${Math.round(found.fat)} г · ${euro(set.price)} · ${set.places.map((p) => PLACES[p]).join(", ")}`));
+  const eaten = state.entries.some((e) => e.date === key && e.itemId === set.id && mealOf(e) === meal);
+  const add = button(eaten ? "add done" : "add", eaten ? "Съел ✓" : "Съел", () =>
+    record({ ...set, kcal: found.kcal }, { kcal: found.kcal, protein: Math.round(found.protein * 10) / 10, factor: 1 }));
+  add.setAttribute("aria-label", `Съел: ${set.name}`);
+  foot.append(facts, add);
+  card.append(foot);
+  return card;
+}
+
+// Main dish already on the tray: which side and salad still fit.
+function addOnBlock(budget) {
+  const mains = LIDO.mains.filter((m) => !(m.has ?? []).some((k) => excluded().includes(k)));
+  const box = el("details", "card addon");
+  box.open = addOnOpen;
+  box.addEventListener("toggle", () => { addOnOpen = box.open; });
+  const chips = el("div", "chips");
+  chips.append(...mains.map((m) => {
+    const chip = button("chip", m.name, () => {
+      mainId = mainId === m.id ? "" : m.id;
+      render();
+    });
+    chip.setAttribute("aria-pressed", String(mainId === m.id));
+    return chip;
+  }));
+  box.append(el("summary", "", "Уже взяли блюдо в Lido? Что добавить"), chips);
+  const chosen = mains.find((m) => m.id === mainId);
+  if (!chosen) return box;
+  const found = addOns(LIDO, chosen, budget, excluded());
+  if (!found.length) box.append(el("p", "note", "С добавками уже не влезает. Возьмите только это блюдо."));
+  for (const extra of found) {
+    const row = el("div", "row");
+    const info = el("p", "info");
+    info.append(el("b", "", extra.name), el("small", "", `всего ≈ ${extra.kcal} ккал · Б ${Math.round(extra.protein)} · Ж ${Math.round(extra.fat)} · ${euro(extra.price)}`));
+    const add = button("add", "Съел", () =>
+      record({ id: chosen.id, name: `${chosen.name} + ${extra.name}`, kcal: extra.kcal }, { kcal: extra.kcal, protein: Math.round(extra.protein * 10) / 10, factor: 1 }));
+    row.append(info, add);
+    box.append(row);
+  }
+  return box;
+}
+
+function renderSets(key) {
+  const budget = mealBudget(state, meal, key);
+  $("meal-budget").textContent = `На этот приём пищи: около ${budget} ккал`;
+  $("places").replaceChildren(...[["", "Все"], ...Object.entries(PLACES)].map(([id, name]) => {
+    const chip = button("chip", name, () => {
+      place = id;
+      render();
+    });
+    chip.setAttribute("aria-pressed", String(place === id));
+    return chip;
+  }));
+  const blocks = setsFor(SETS, { meal, place, budget, excluded: excluded() }).map((found) => setCard(found, key));
+  if ((meal === "lunch" || meal === "dinner") && (place === "" || place === "lido")) blocks.unshift(addOnBlock(budget));
+  if (!blocks.length) blocks.push(el("p", "card empty", "Здесь наборов нет. Выберите другое место."));
+  $("meal-list").replaceChildren(...blocks);
+}
+
 function renderMeal() {
   const key = today();
   const left = Math.round(dayTotals(state, key).leftKcal);
@@ -172,11 +256,15 @@ function renderMeal() {
   $("meal-title").textContent = MEAL_NAMES[meal];
   $("meal-left").textContent = left < 0 ? `перебор ${-left}` : `осталось ${left}`;
   for (const b of $("source").children) b.setAttribute("aria-pressed", String(b.dataset.source === source));
+  const sets = source === "sets";
+  $("places").hidden = $("meal-budget").hidden = !sets;
+  $("search").hidden = $("add-food").hidden = sets;
+  if (sets) return renderSets(key);
 
   // A search looks through everything; otherwise only the chosen meal and source.
   const pool = query
     ? foods().filter((i) => i.name.toLowerCase().includes(query))
-    : mealItems(foods(), meal).filter((i) => isCooked(i) === (source === "cooked"));
+    : mealItems(foods(), meal).filter((i) => isCooked(i) === (source === "cooked") && !excludedByName(i, excluded()));
   pool.sort((a, b) => b.protein / (b.kcal || 1) - a.protein / (a.kcal || 1));
   const open = (i) => i.kcal <= left && !limitStatus(state, foods(), i, key)?.nextKey;
   const usualIds = new Set(frequentItems(state, foods(), key, []).map((i) => i.id));
@@ -363,6 +451,19 @@ function submitQuick(e) {
   toast(`Записано: ${name}, ${kcal} ккал`, next.entries.at(-1).id);
 }
 
+function openExcluded() {
+  $("excluded-list").replaceChildren(...Object.entries(EXCLUSIONS).map(([id, name]) => {
+    const label = el("label");
+    const box = el("input");
+    box.type = "checkbox";
+    box.value = id;
+    box.checked = excluded().includes(id);
+    label.append(box, ` ${name}`);
+    return label;
+  }));
+  $("excluded-dialog").showModal();
+}
+
 function openSettings() {
   $("set-normal").value = state.settings.normalKcal;
   $("set-gym").value = state.settings.gymKcal;
@@ -386,7 +487,7 @@ function submitSettings(e) {
   if (!protein || protein < 20 || protein > 400) return fail("Белок: 20–400 г");
   const gymDays = [...$("set-days").querySelectorAll("input:checked")].map((box) => Number(box.value));
   const key = today();
-  let next = { ...state, settings: { normalKcal, gymKcal, protein, gymDays } };
+  let next = { ...state, settings: { ...state.settings, normalKcal, gymKcal, protein, gymDays } };
   if (state.days[key]) next = setDayType(next, key, state.days[key].type);
   commit(next);
   $("settings-dialog").close();
@@ -479,6 +580,17 @@ function init() {
 
   on("open-settings", "click", openSettings);
   on("settings-form", "submit", submitSettings);
+  on("open-excluded", "click", () => {
+    $("settings-dialog").close();
+    openExcluded();
+  });
+  on("excluded-form", "submit", (e) => {
+    e.preventDefault();
+    const list = [...$("excluded-list").querySelectorAll("input:checked")].map((box) => box.value);
+    commit({ ...state, settings: { ...state.settings, excluded: list } });
+    $("excluded-dialog").close();
+    render();
+  });
   on("settings-cancel", "click", () => $("settings-dialog").close());
   on("restore-foods", "click", () => {
     commit(restoreFoods(state));
@@ -503,6 +615,7 @@ function init() {
     navigator.storage?.persist?.();
   }
   render();
+  if (!state.settings.excluded) openExcluded();
 }
 
 init();
