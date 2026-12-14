@@ -69,6 +69,7 @@ export function addEntry(state, entryData, at) {
     kcal: entryData.kcal,
     protein: entryData.protein,
     factor: entryData.factor,
+    ...(entryData.meal && { meal: entryData.meal }),
   };
   return {
     ...state,
@@ -263,4 +264,46 @@ export function restoreFoods(state) {
 
 export function updateEntry(state, id, { name, kcal, protein }) {
   return { ...state, entries: state.entries.map((e) => (e.id === id ? { ...e, name, kcal, protein } : e)) };
+}
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+// A food without meal tags fits every main meal; snacks are small unlimited foods.
+export function mealItems(catalog, meal) {
+  if (meal === 'snack') return catalog.filter((i) => i.tags.includes('snack') || (i.kcal <= 220 && !i.limit && !isCooked(i)));
+  return catalog.filter((i) => i.tags.includes(meal) || !MEALS.some((m) => i.tags.includes(m)));
+}
+
+export function isCooked(item) {
+  return item.tags.includes('cook');
+}
+
+export function mealAt(date) {
+  const hour = new Date(date).getHours();
+  if (hour < 11) return 'breakfast';
+  if (hour < 16) return 'lunch';
+  return hour < 18 ? 'snack' : 'dinner';
+}
+
+export function mealOf(entry) {
+  return entry.meal ?? mealAt(entry.at);
+}
+
+export function periodStats(state, todayKey, length) {
+  const days = [];
+  for (let back = length - 1; back >= 0; back--) {
+    const d = new Date(todayKey + 'T00:00:00');
+    d.setDate(d.getDate() - back);
+    const key = dateKey(d);
+    const has = state.entries.some((e) => e.date === key);
+    days.push({ key, eaten: has ? dayTotals(state, key).eatenKcal : null, limit: dayRecord(state, key).limit });
+  }
+  const logged = days.filter((d) => d.eaten !== null);
+  const protein = logged.reduce((sum, d) => sum + dayTotals(state, d.key).eatenProtein, 0);
+  return {
+    days,
+    over: logged.filter((d) => d.eaten > d.limit).length,
+    avgProtein: logged.length ? Math.round(protein / logged.length) : 0,
+    balance: round1(logged.reduce((sum, d) => sum + d.limit - d.eaten, 0)),
+  };
 }

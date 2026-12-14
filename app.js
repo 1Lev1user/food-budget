@@ -1,609 +1,304 @@
-import {
-  emptyState,
-  dateKey,
-  dayRecord,
-  setDayType,
-  addEntry,
-  limitStatus,
-  allFoods,
-  saveFood,
-  deleteFood,
-  restoreFoods,
-  updateEntry,
-  removeEntry,
-  dayTotals,
-  weekBalance,
-  isTopProtein,
-  portion,
-  frequentItems,
-  filterCatalog,
-  parseNumber,
-  DEFAULT_SETTINGS,
-} from "./logic.js";
-
-import { KEY, load, save, exportText, parseImport } from "./store.js";
-
-import { CATALOG, DEFAULT_FREQUENT } from "./catalog.js";
+import { dateKey, dayRecord, setDayType, addEntry, removeEntry, dayTotals, portion, frequentItems, parseNumber,
+  limitStatus, allFoods, saveFood, deleteFood, restoreFoods, updateEntry, mealItems, isCooked, mealAt, mealOf, periodStats } from "./logic.js";
+import { load, save, exportText, parseImport } from "./store.js";
+import { CATALOG } from "./catalog.js";
 
 // Reading window.localStorage itself can throw when storage is blocked.
 const storage = {
   getItem: (k) => window.localStorage.getItem(k),
   setItem: (k, v) => window.localStorage.setItem(k, v),
 };
-
-let state;
-let damaged = false;
-let currentDayType = "normal";
-
-const foods = () => allFoods(CATALOG, state);
-
-const els = {
-  todayLabel: document.getElementById("today-label"),
-  leftKcal: document.getElementById("left-kcal"),
-  leftProtein: document.getElementById("left-protein"),
-  weekBalance: document.getElementById("week-balance"),
-  dayNormal: document.getElementById("day-normal"),
-  dayGym: document.getElementById("day-gym"),
-  openSettings: document.getElementById("open-settings"),
-  notice: document.getElementById("notice"),
-  frequent: document.getElementById("frequent"),
-  search: document.getElementById("search"),
-  tags: document.getElementById("tags"),
-  fits: document.getElementById("fits"),
-  byProtein: document.getElementById("by-protein"),
-  catalog: document.getElementById("catalog"),
-  openQuick: document.getElementById("open-quick"),
-  todayList: document.getElementById("today-list"),
-  todayEmpty: document.getElementById("today-empty"),
-  quickDialog: document.getElementById("quick-dialog"),
-  quickForm: document.getElementById("quick-form"),
-  quickKcal: document.getElementById("quick-kcal"),
-  quickProtein: document.getElementById("quick-protein"),
-  quickName: document.getElementById("quick-name"),
-  quickError: document.getElementById("quick-error"),
-  quickCancel: document.getElementById("quick-cancel"),
-  portionDialog: document.getElementById("portion-dialog"),
-  portionTitle: document.getElementById("portion-title"),
-  portionFactors: document.getElementById("portion-factors"),
-  gramsRow: document.getElementById("grams-row"),
-  portionGrams: document.getElementById("portion-grams"),
-  portionGramsAdd: document.getElementById("portion-grams-add"),
-  portionCancel: document.getElementById("portion-cancel"),
-  settingsDialog: document.getElementById("settings-dialog"),
-  settingsForm: document.getElementById("settings-form"),
-  setNormal: document.getElementById("set-normal"),
-  setGym: document.getElementById("set-gym"),
-  setProtein: document.getElementById("set-protein"),
-  setDays: document.getElementById("set-days"),
-  settingsError: document.getElementById("settings-error"),
-  settingsCancel: document.getElementById("settings-cancel"),
-  exportBtn: document.getElementById("export"),
-  importFile: document.getElementById("import-file"),
+const MEAL_NAMES = { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин", snack: "Перекус" };
+const ICONS = {
+  breakfast: "M4 17h16M6 14a6 6 0 0 1 12 0M12 4v3M4 8l2 2M20 8l-2 2",
+  lunch: "M4 11h16a8 8 0 0 1-16 0ZM9 4c-1 1.5 1 2.5 0 4M14 4c-1 1.5 1 2.5 0 4",
+  dinner: "M19 14.5A8 8 0 0 1 9.500 5a8 8 0 1 0 9.500 9.500Z",
+  snack: "M12 8c-4-3-8 0-7 5s4 7 7 6c3 1 6-1 7-6s-3-8-7-5ZM12 8c0-3 1-4 3-5",
 };
 
-let activePortionItem = null;
+const $ = (id) => document.getElementById(id);
+const foods = () => allFoods(CATALOG, state);
+const today = () => dateKey(new Date());
+const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-function showNotice(text) {
-  els.notice.textContent = text;
-  els.notice.hidden = false;
+let state;
+let view = "today";
+let meal = "lunch";
+let source = "bought";
+let periodDays = 7;
+let activeItem = null;
+let formTarget = null;
+let undoId = null;
+let toastTimer;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
-function clearNotice() {
-  els.notice.hidden = true;
-  els.notice.textContent = "";
+function button(className, text, onClick) {
+  const node = el("button", className, text);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
 }
 
-function commit(newState) {
-  state = newState;
-  if (save(storage, newState)) clearNotice();
-  else showNotice("Данные не сохраняются: память браузера недоступна или заполнена.");
-  return true;
+function icon(path) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(ns, "path");
+  p.setAttribute("d", path);
+  svg.appendChild(p);
+  return svg;
+}
+
+function formatDate(key, options = { weekday: "long", day: "numeric", month: "long" }) {
+  return new Date(`${key}T00:00:00`).toLocaleDateString("ru-RU", options);
+}
+
+function commit(next) {
+  state = next;
+  const ok = save(storage, next);
+  $("notice").hidden = ok;
+  $("notice").textContent = ok ? "" : "Данные не сохраняются: память браузера недоступна или заполнена.";
+}
+
+// Counts from the previous value to the new one, so a change is visible.
+function countTo(node, value) {
+  const from = Number(node.dataset.value ?? value);
+  node.dataset.value = value;
+  cancelAnimationFrame(node.frame);
+  if (from === value || calm.matches || document.hidden) return void (node.textContent = String(value));
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 450);
+    node.textContent = String(Math.round(from + (value - from) * (1 - (1 - t) ** 3)));
+    if (t < 1) node.frame = requestAnimationFrame(step);
+  };
+  node.frame = requestAnimationFrame(step);
+}
+
+function show(next) {
+  const change = () => {
+    view = next;
+    for (const name of ["today", "meal", "stats"]) $(`view-${name}`).hidden = name !== view;
+    $("tabbar").hidden = view === "meal";
+    for (const tab of $("tabbar").querySelectorAll("[data-view]")) {
+      if (tab.dataset.view === view) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    }
+    render();
+    window.scrollTo(0, 0);
+  };
+  if (document.startViewTransition && !calm.matches) {
+    document.documentElement.dataset.direction = next === "today" ? "back" : "forward";
+    document.startViewTransition(change);
+  } else change();
 }
 
 function render() {
-  const today = dateKey(new Date());
-  const totals = dayTotals(state, today);
-  const rec = dayRecord(state, today);
-
-  currentDayType = rec.type;
-
-  els.todayLabel.textContent = formatDateRu(today);
-  els.leftKcal.textContent = String(Math.round(totals.leftKcal));
-  els.leftKcal.classList.toggle("over", totals.leftKcal < 0);
-  els.leftProtein.textContent = String(Math.round(totals.leftProtein));
-
-  const wb = weekBalance(state, today);
-  if (wb.days === 0) {
-    els.weekBalance.textContent = "нет записей";
-  } else if (wb.balance >= 0) {
-    els.weekBalance.textContent = `За 7 дней: запас ${Math.round(wb.balance)} ккал (дней: ${wb.days})`;
-  } else {
-    els.weekBalance.textContent = `За 7 дней: перебор ${Math.round(-wb.balance)} ккал (дней: ${wb.days})`;
-  }
-
-  els.dayNormal.setAttribute("aria-pressed", rec.type === "normal" ? "true" : "false");
-  els.dayGym.setAttribute("aria-pressed", rec.type === "gym" ? "true" : "false");
-
-  renderFrequent(today);
-  renderCatalog(today, totals.leftKcal);
-  renderTodayList(today);
+  if (view === "today") renderToday();
+  else if (view === "meal") renderMeal();
+  else renderStats();
 }
 
-function formatDateRu(key) {
-  const [y, m, d] = key.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  const options = { weekday: "long", day: "numeric", month: "long" };
-  return date.toLocaleDateString("ru-RU", options);
+function renderToday() {
+  const key = today();
+  const totals = dayTotals(state, key);
+  const rec = dayRecord(state, key);
+  const left = Math.round(totals.leftKcal);
+
+  $("today-label").textContent = formatDate(key);
+  $("day-type").textContent = rec.type === "gym" ? "День зала" : "Обычный день";
+  countTo($("left-kcal"), Math.abs(left));
+  $("left-label").textContent = left < 0 ? "ккал перебор" : "ккал осталось";
+  countTo($("left-protein"), Math.round(totals.leftProtein));
+  $("protein-goal").textContent = totals.leftProtein === 0 ? "норма набрана" : `цель ${rec.proteinTarget} г`;
+  $("eaten-kcal").textContent = `съедено ${Math.round(totals.eatenKcal)}`;
+  $("limit-kcal").textContent = `лимит ${rec.limit}`;
+  $("ring-value").style.strokeDashoffset = String(100 - Math.min(100, (totals.eatenKcal / rec.limit) * 100));
+  $("protein-bar").style.transform = `scaleX(${Math.min(1, totals.eatenProtein / rec.proteinTarget)})`;
+  $("view-today").classList.toggle("over", left < 0);
+
+  const entries = state.entries.filter((e) => e.date === key);
+  $("meals").replaceChildren(...Object.entries(MEAL_NAMES).map(([id, name]) => {
+    const mine = entries.filter((e) => mealOf(e) === id);
+    const fits = mealItems(foods(), id).filter((i) => i.kcal <= left && !limitStatus(state, foods(), i, key)?.nextKey).length;
+    const node = button(mine.length ? "meal done" : "meal", undefined, () => {
+      meal = id;
+      $("search").value = "";
+      show("meal");
+    });
+    const note = mine.length
+      ? `${mine.length === 1 ? mine[0].name : `${mine.length} блюда`}, ${Math.round(mine.reduce((s, e) => s + e.kcal, 0))} ккал`
+      : fits ? `Вариантов: ${fits}` : "Ничего не влезает";
+    node.append(icon(ICONS[id]), el("b", "", name), el("small", "", note));
+    return node;
+  }));
 }
 
-let toastTimer;
-function toast(text) {
-  let el = document.getElementById("toast");
-  if (!el) {
-    el = document.createElement("div");
-    el.id = "toast";
-    el.setAttribute("role", "status");
-    document.body.appendChild(el);
-  }
-  el.textContent = text;
-  el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
-}
-
-function renderFrequent(today) {
-  els.frequent.replaceChildren();
-  const items = frequentItems(state, foods(), today, DEFAULT_FREQUENT);
-  for (const item of items) {
-    els.frequent.appendChild(createCatalogRow(item, today));
-  }
-}
-
-function renderCatalog(today, leftKcal) {
-  els.catalog.replaceChildren();
-  const activeTagBtn = els.tags.querySelector('[aria-pressed="true"]');
-  const tag = activeTagBtn ? activeTagBtn.dataset.tag : "";
-  const query = els.search.value.trim();
-  const sortByProtein = els.byProtein.checked;
-  const fitsOnly = els.fits.checked;
-
-  const items = filterCatalog(foods(), { tag, query, sortByProtein });
-
-  for (const item of items) {
-    const row = createCatalogRow(item, today);
-    if (fitsOnly && item.kcal > leftKcal) {
-      row.classList.add("nofit");
-    }
-    els.catalog.appendChild(row);
-  }
-}
-
-function createCatalogRow(item, today) {
-  const row = document.createElement("div");
-  row.className = "catalog-row";
-
-  const mainBtn = document.createElement("button");
-  mainBtn.type = "button";
-  mainBtn.className = "catalog-main";
-  mainBtn.dataset.itemId = item.id;
-
-  const nameSpan = document.createElement("span");
-  nameSpan.className = "item-name";
-  nameSpan.textContent = item.name;
-
-  const metaSpan = document.createElement("span");
-  metaSpan.className = "item-meta";
-  const placePortion = `${item.place} · ${item.portion}`;
-  const kcalProtein = `${item.kcal} ккал · Б ${item.protein} г · Ж ${item.fat} г`;
-  metaSpan.textContent = `${placePortion} · ${kcalProtein}`;
-  if (item.source.kind === "estimate") {
-    const approx = document.createElement("span");
-    approx.className = "approx";
-    approx.textContent = " ≈";
-    metaSpan.appendChild(approx);
-  }
-
-  mainBtn.appendChild(nameSpan);
-  mainBtn.appendChild(metaSpan);
-
-  const limit = limitStatus(state, foods(), item, today);
+function foodRow(item, left, key) {
+  const limit = limitStatus(state, foods(), item, key);
+  const row = el("li", "row");
+  const info = button("info", undefined, () => openPortion(item));
+  const facts = [isCooked(item) ? null : item.place, `${item.kcal} ккал`, `Б ${item.protein}`, `Ж ${item.fat}`].filter(Boolean).join(" · ");
+  info.append(el("b", "", item.name), el("small", "", facts + (item.source.kind === "estimate" ? " ≈" : "")));
   if (limit) {
-    const note = document.createElement("span");
-    note.className = "item-limit";
-    note.textContent = limit.nextKey
-      ? `Снова можно с: ${formatDateRu(limit.nextKey)}`
-      : `Не чаще ${limit.max} раз за 7 дней (было ${limit.used})`;
-    mainBtn.appendChild(note);
-    if (limit.nextKey) row.classList.add("limited");
+    info.append(el("small", "limit", limit.nextKey ? `Снова можно с ${formatDate(limit.nextKey, { day: "numeric", month: "long" })}` : `За 7 дней: ${limit.used} из ${limit.max}`));
   }
-
-  mainBtn.addEventListener("click", () => {
-    addCatalogItem(item, today, 1);
-  });
-
-  const adjustBtn = document.createElement("button");
-  adjustBtn.type = "button";
-  adjustBtn.className = "catalog-adjust";
-  adjustBtn.textContent = item.recipe ? "Рецепт" : "±";
-  adjustBtn.setAttribute("aria-label", `Изменить порцию: ${item.name}`);
-  adjustBtn.addEventListener("click", () => openPortionDialog(item));
-
-  row.appendChild(mainBtn);
-  row.appendChild(adjustBtn);
+  const eaten = state.entries.some((e) => e.date === key && e.itemId === item.id && mealOf(e) === meal);
+  const add = button(eaten ? "add done" : "add", eaten ? "Съел ✓" : "Съел", () => record(item, portion(item, { factor: 1 })));
+  add.setAttribute("aria-label", `Съел: ${item.name}`);
+  row.classList.toggle("off", item.kcal > left || !!limit?.nextKey);
+  row.append(info, add);
   return row;
 }
 
+function group(title, items, left, key) {
+  if (!items.length) return [];
+  const list = el("ul", "card");
+  list.append(...items.map((item) => foodRow(item, left, key)));
+  return [el("h2", "", title), list];
+}
+
+function renderMeal() {
+  const key = today();
+  const left = Math.round(dayTotals(state, key).leftKcal);
+  const query = $("search").value.trim().toLowerCase();
+  $("meal-title").textContent = MEAL_NAMES[meal];
+  $("meal-left").textContent = left < 0 ? `перебор ${-left}` : `осталось ${left}`;
+  for (const b of $("source").children) b.setAttribute("aria-pressed", String(b.dataset.source === source));
+
+  // A search looks through everything; otherwise only the chosen meal and source.
+  const pool = query
+    ? foods().filter((i) => i.name.toLowerCase().includes(query))
+    : mealItems(foods(), meal).filter((i) => isCooked(i) === (source === "cooked"));
+  pool.sort((a, b) => b.protein / (b.kcal || 1) - a.protein / (a.kcal || 1));
+  const open = (i) => i.kcal <= left && !limitStatus(state, foods(), i, key)?.nextKey;
+  const usualIds = new Set(frequentItems(state, foods(), key, []).map((i) => i.id));
+  const fits = pool.filter((i) => !i.limit && open(i));
+  const usual = query ? [] : fits.filter((i) => usualIds.has(i.id)).slice(0, 3);
+  const rest = fits.filter((i) => !usual.includes(i));
+
+  const blocks = [
+    ...group("Берёте часто", usual, left, key),
+    ...group("Влезает сейчас, сначала белковое", rest, left, key),
+    ...group("Не каждый день", pool.filter((i) => i.limit), left, key),
+    ...group("Сегодня уже не влезает", pool.filter((i) => !i.limit && !open(i)), left, key),
+  ];
+  if (!blocks.length) blocks.push(el("p", "card empty", query ? "Ничего не найдено. Добавьте своё блюдо ниже." : "Здесь пока пусто. Добавьте своё блюдо ниже."));
+  $("meal-list").replaceChildren(...blocks);
+}
+
+function renderStats() {
+  const key = today();
+  const entries = state.entries.filter((e) => e.date === key).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  $("today-empty").hidden = entries.length > 0;
+  $("today-list").hidden = entries.length === 0;
+  $("today-list").replaceChildren(...entries.map((entry) => {
+    const row = el("li", "row");
+    const info = button("info", undefined, () => openEntry(entry));
+    const time = new Date(entry.at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    info.append(el("b", "", entry.name), el("small", "", `${MEAL_NAMES[mealOf(entry)]} · ${time} · Б ${entry.protein} г`));
+    const del = button("delete", "✕", () => {
+      commit(removeEntry(state, entry.id));
+      render();
+    });
+    del.setAttribute("aria-label", `Удалить: ${entry.name}`);
+    row.append(info, el("span", "kcal", String(entry.kcal)), del);
+    return row;
+  }));
+
+  const stats = periodStats(state, key, periodDays);
+  for (const b of $("period").children) b.setAttribute("aria-pressed", String(Number(b.dataset.days) === periodDays));
+  const top = Math.max(...stats.days.map((d) => Math.max(d.limit, d.eaten ?? 0)));
+  $("chart").className = periodDays > 7 ? "dense" : "";
+  $("chart").setAttribute("aria-label", stats.days.filter((d) => d.eaten !== null).map((d) => `${formatDate(d.key)}: ${Math.round(d.eaten)} из ${d.limit}`).join("; ") || "Нет записей");
+  $("chart").replaceChildren(...stats.days.map((day) => {
+    const column = el("div", day.eaten === null ? "none" : day.eaten > day.limit ? "over" : "");
+    const track = el("span");
+    const bar = el("i");
+    bar.style.height = `${((day.eaten ?? 0) / top) * 100}%`;
+    const mark = el("u");
+    mark.style.bottom = `${(day.limit / top) * 100}%`;
+    track.append(bar, mark);
+    column.append(track, el("small", "", periodDays > 7 ? "" : formatDate(day.key, { weekday: "short" })));
+    return column;
+  }));
+  const balance = Math.round(stats.balance);
+  $("balance-label").textContent = balance < 0 ? `Перебор за ${periodDays} дней` : `Запас за ${periodDays} дней`;
+  $("balance").textContent = `${Math.abs(balance)} ккал`;
+  $("avg-protein").textContent = `${stats.avgProtein} из ${state.settings.protein} г`;
+  $("days-over").textContent = String(stats.over);
+}
+
+function toast(text, entryId) {
+  undoId = entryId;
+  $("toast-text").textContent = text;
+  $("toast-undo").hidden = !entryId;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 4000);
+}
+
 function confirmLimit(item) {
-  const limit = limitStatus(state, foods(), item, dateKey(new Date()));
-  if (!limit || !limit.nextKey) return true;
-  return window.confirm(`Лимит уже использован. Снова можно с: ${formatDateRu(limit.nextKey)}. Всё равно записать?`);
+  const limit = limitStatus(state, foods(), item, today());
+  if (!limit?.nextKey) return true;
+  return window.confirm(`Лимит уже использован. Снова можно с ${formatDate(limit.nextKey)}. Всё равно записать?`);
 }
 
-function addCatalogItem(item, today, factor) {
-  if (!confirmLimit(item)) return;
-  const p = portion(item, { factor });
-  const newState = addEntry(state, {
-    itemId: item.id,
-    name: item.name,
-    kcal: p.kcal,
-    protein: p.protein,
-    factor: p.factor,
-  }, new Date());
-  if (commit(newState)) render();
-  toast(`Добавлено: ${item.name}, ${p.kcal} ккал`);
-}
-
-function openPortionDialog(item) {
-  activePortionItem = item;
-  els.portionTitle.textContent = item.name;
-  renderRecipe(item.recipe);
-  els.portionFactors.querySelectorAll("button").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.factor === "1");
-  });
-  if (item.grams !== null) {
-    els.gramsRow.hidden = false;
-    els.portionGrams.value = String(item.grams);
-    els.portionGrams.min = "1";
-    els.portionGrams.max = "3000";
-  } else {
-    els.gramsRow.hidden = true;
-  }
-  els.portionDialog.showModal();
-}
-
-function renderRecipe(recipe) {
-  const box = document.getElementById("recipe");
-  box.replaceChildren();
-  box.hidden = !recipe;
-  if (!recipe) return;
-  for (const [tag, lines] of [["ul", recipe.ingredients], ["ol", recipe.steps]]) {
-    const list = document.createElement(tag);
-    for (const line of lines) {
-      const li = document.createElement("li");
-      li.textContent = line;
-      list.appendChild(li);
-    }
-    box.appendChild(list);
-  }
-}
-
-function closePortionDialog() {
-  activePortionItem = null;
-  els.portionDialog.close();
-}
-
-function renderTodayList(today) {
-  els.todayList.replaceChildren();
-  const dayEntries = state.entries
-    .filter((e) => e.date === today)
-    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-
-  if (dayEntries.length === 0) {
-    els.todayEmpty.hidden = false;
-    return;
-  }
-  els.todayEmpty.hidden = true;
-
-  for (const entry of dayEntries) {
-    const li = document.createElement("li");
-    li.className = "today-entry";
-
-    const time = new Date(entry.at);
-    const hh = String(time.getHours()).padStart(2, "0");
-    const mm = String(time.getMinutes()).padStart(2, "0");
-
-    const timeSpan = document.createElement("span");
-    timeSpan.className = "entry-time";
-    timeSpan.textContent = `${hh}:${mm}`;
-
-    const nameSpan = document.createElement("span");
-    nameSpan.className = "entry-name";
-    nameSpan.textContent = entry.name;
-    nameSpan.setAttribute("role", "button");
-    nameSpan.tabIndex = 0;
-    nameSpan.addEventListener("click", () => openEntryForm(entry));
-
-    const kcalSpan = document.createElement("span");
-    kcalSpan.className = "entry-kcal";
-    kcalSpan.textContent = `${entry.kcal} ккал`;
-
-    const proteinSpan = document.createElement("span");
-    proteinSpan.className = "entry-protein";
-    proteinSpan.textContent = `Б ${entry.protein} г`;
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "entry-delete";
-    delBtn.textContent = "✕";
-    delBtn.setAttribute("aria-label", "Удалить");
-    delBtn.addEventListener("click", () => {
-      const newState = removeEntry(state, entry.id);
-      if (commit(newState)) render();
-    });
-
-    li.appendChild(timeSpan);
-    li.appendChild(nameSpan);
-    li.appendChild(kcalSpan);
-    li.appendChild(proteinSpan);
-    li.appendChild(delBtn);
-    els.todayList.appendChild(li);
-  }
-}
-
-function init() {
-  const loaded = load(storage);
-  state = loaded.state;
-  damaged = loaded.damaged;
-  if (damaged) {
-    showNotice("Данные были повреждены, загружены настройки по умолчанию");
-  }
-
-  els.search.addEventListener("input", () => render());
-  els.tags.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-tag]");
-    if (!btn) return;
-    els.tags.querySelectorAll("button[data-tag]").forEach((b) => {
-      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-    });
-    render();
-  });
-  els.fits.addEventListener("change", () => render());
-  els.byProtein.addEventListener("change", () => render());
-
-  els.dayNormal.addEventListener("click", () => {
-    const today = dateKey(new Date());
-    const newState = setDayType(state, today, "normal");
-    if (commit(newState)) render();
-  });
-  els.dayGym.addEventListener("click", () => {
-    const today = dateKey(new Date());
-    const newState = setDayType(state, today, "gym");
-    if (commit(newState)) render();
-  });
-
-  els.openSettings.addEventListener("click", () => openSettingsDialog());
-  els.settingsCancel.addEventListener("click", () => els.settingsDialog.close());
-  els.settingsForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    saveSettings();
-  });
-
-  els.exportBtn.addEventListener("click", () => doExport());
-  els.importFile.addEventListener("change", (e) => doImport(e.target.files[0]));
-
-  els.openQuick.addEventListener("click", () => {
-    els.quickForm.reset();
-    els.quickError.hidden = true;
-    els.quickDialog.showModal();
-  });
-  els.quickCancel.addEventListener("click", () => els.quickDialog.close());
-  els.quickForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    handleQuickAdd();
-  });
-
-  els.portionGramsAdd.addEventListener("click", () => handlePortionGrams());
-  els.portionCancel.addEventListener("click", () => closePortionDialog());
-
-  window.addEventListener("focus", () => render());
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") render();
-  });
-
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-    navigator.storage.persist?.();
-  }
-
+function record(item, p) {
+  if (!confirmLimit(item)) return false;
+  const next = addEntry(state, { itemId: item.id, name: item.name, kcal: p.kcal, protein: p.protein, factor: p.factor, meal: view === "meal" ? meal : mealAt(new Date()) }, new Date());
+  commit(next);
   render();
+  toast(`Записано: ${item.name}, ${p.kcal} ккал`, next.entries.at(-1).id);
+  return true;
 }
 
-function openSettingsDialog() {
-  els.setNormal.value = String(state.settings.normalKcal);
-  els.setGym.value = String(state.settings.gymKcal);
-  els.setProtein.value = String(state.settings.protein);
-  const checkboxes = els.setDays.querySelectorAll('input[type="checkbox"]');
-  checkboxes.forEach((cb) => {
-    cb.checked = state.settings.gymDays.includes(Number(cb.value));
-  });
-  els.settingsError.hidden = true;
-  els.settingsDialog.showModal();
-}
-
-function saveSettings() {
-  const normalKcal = parseNumber(els.setNormal.value);
-  const gymKcal = parseNumber(els.setGym.value);
-  const protein = parseNumber(els.setProtein.value);
-
-  if (!normalKcal || normalKcal < 800 || normalKcal > 6000) {
-    showSettingsError("Обычный день: ккал 800–6000");
-    return;
-  }
-  if (!gymKcal || gymKcal < 800 || gymKcal > 6000) {
-    showSettingsError("День зала: ккал 800–6000");
-    return;
-  }
-  if (!protein || protein < 20 || protein > 400) {
-    showSettingsError("Белок: 20–400 г");
-    return;
-  }
-
-  const gymDays = Array.from(els.setDays.querySelectorAll('input[type="checkbox"]:checked')).map(
-    (cb) => Number(cb.value)
-  );
-
-  const newSettings = {
-    normalKcal,
-    gymKcal,
-    protein,
-    gymDays,
-  };
-
-  const today = dateKey(new Date());
-  let newState = { ...state, settings: newSettings };
-  if (state.days[today]) newState = setDayType(newState, today, state.days[today].type);
-  if (commit(newState)) {
-    els.settingsDialog.close();
-    render();
-  }
-}
-
-function showSettingsError(msg) {
-  els.settingsError.textContent = msg;
-  els.settingsError.hidden = false;
-}
-
-function doExport() {
-  const text = exportText(state);
-  const blob = new Blob([text], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const today = dateKey(new Date());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `food-budget-${today}.json`;
-  a.style.display = "none";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-function doImport(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const result = parseImport(reader.result);
-    if (!result.ok) {
-      alert(`Ошибка импорта: ${result.error}`);
-      return;
+function openPortion(item) {
+  activeItem = item;
+  $("portion-title").textContent = item.name;
+  const recipe = $("recipe");
+  recipe.replaceChildren();
+  recipe.hidden = !item.recipe;
+  if (item.recipe) {
+    for (const [tag, lines] of [["ul", item.recipe.ingredients], ["ol", item.recipe.steps]]) {
+      const list = el(tag);
+      list.append(...lines.map((line) => el("li", "", line)));
+      recipe.appendChild(list);
     }
-    if (confirm("Заменить текущие данные импортированными?")) {
-      if (commit(result.state)) {
-        render();
-      }
-    }
-  };
-  reader.readAsText(file);
-  els.importFile.value = "";
+  }
+  $("portion-facts").textContent = `${item.place} · ${item.portion} · ${item.kcal} ккал · белок ${item.protein} г · жир ${item.fat} г`;
+  $("grams-row").hidden = item.grams === null;
+  $("portion-grams").value = item.grams ?? "";
+  $("portion-dialog").showModal();
 }
 
-function handleQuickAdd() {
-  const kcal = parseNumber(els.quickKcal.value);
-  const protein = parseNumber(els.quickProtein.value) ?? 0;
-  const name = els.quickName.value.trim() || "Быстрый ввод";
-
-  if (!kcal || kcal < 1 || kcal > 5000) {
-    showQuickError("Ккал: 1–5000");
-    return;
-  }
-  if (protein < 0 || protein > 300) {
-    showQuickError("Белок: 0–300 г");
-    return;
-  }
-
-  const today = dateKey(new Date());
-  const newState = addEntry(state, {
-    itemId: null,
-    name,
-    kcal,
-    protein,
-    factor: 1,
-  }, new Date());
-
-  if (commit(newState)) {
-    els.quickDialog.close();
-    render();
-  }
+function addPortion(p) {
+  const item = activeItem;
+  $("portion-dialog").close();
+  record(item, p);
 }
-
-function showQuickError(msg) {
-  els.quickError.textContent = msg;
-  els.quickError.hidden = false;
-}
-
-function handlePortionGrams() {
-  if (!activePortionItem) return;
-  const grams = parseNumber(els.portionGrams.value);
-  if (!grams || grams < 1 || grams > 3000) {
-    alert("Граммы: 1–3000");
-    return;
-  }
-  if (!confirmLimit(activePortionItem)) return;
-  const p = portion(activePortionItem, { grams });
-  const today = dateKey(new Date());
-  const newState = addEntry(state, {
-    itemId: activePortionItem.id,
-    name: activePortionItem.name,
-    kcal: p.kcal,
-    protein: p.protein,
-    factor: p.factor,
-  }, new Date());
-  if (commit(newState)) {
-    closePortionDialog();
-    render();
-  }
-}
-
-els.portionFactors.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-factor]");
-  if (!btn || !activePortionItem) return;
-  const factor = parseNumber(btn.dataset.factor);
-  if (factor == null) return;
-  if (!confirmLimit(activePortionItem)) return;
-  const p = portion(activePortionItem, { factor });
-  const today = dateKey(new Date());
-  const newState = addEntry(state, {
-    itemId: activePortionItem.id,
-    name: activePortionItem.name,
-    kcal: p.kcal,
-    protein: p.protein,
-    factor: p.factor,
-  }, new Date());
-  if (commit(newState)) {
-    closePortionDialog();
-    render();
-  }
-});
 
 // One form serves two jobs: a food in the list, or an entry already eaten.
-let formTarget = null;
-const $ = (id) => document.getElementById(id);
-
 function openForm(title, values, target) {
   formTarget = target;
   $("food-form").reset();
   $("food-title").textContent = title;
   $("food-error").hidden = true;
   $("food-extra").hidden = !!target.entry;
-  for (const key of ["name", "kcal", "protein", "fat", "portion", "grams", "place"]) {
-    $(`food-${key}`).value = values[key] ?? "";
-  }
+  for (const key of ["name", "kcal", "protein", "fat", "portion", "grams", "place"]) $(`food-${key}`).value = values[key] ?? "";
   $("food-limit").value = values.limit ?? "";
-  $("food-origo").checked = (values.tags ?? []).includes("origo");
+  $("food-cook").checked = (values.tags ?? []).includes("cook");
   $("food-dialog").showModal();
 }
 
-function openEntryForm(entry) {
+function openEntry(entry) {
   openForm("Изменить запись", entry, { entry });
 }
 
@@ -622,9 +317,8 @@ function submitForm(e) {
   const protein = number("food-protein", 300);
   if (!name) return fail("Введите название");
   if (kcal === null || protein === null) return fail("Ккал 0–3000, белок 0–300");
-  let next;
   if (formTarget.entry) {
-    next = updateEntry(state, formTarget.entry.id, { name, kcal, protein });
+    commit(updateEntry(state, formTarget.entry.id, { name, kcal, protein }));
   } else {
     const fat = number("food-fat", 300);
     if (fat === null) return fail("Жир 0–300 г");
@@ -632,48 +326,183 @@ function submitForm(e) {
     const grams = gramsText ? number("food-grams", 3000) : null;
     if (gramsText && !grams) return fail("Граммы 1–3000");
     const old = formTarget.food;
-    const origo = $("food-origo").checked;
+    const tags = (old?.tags ?? [meal]).filter((t) => t !== "cook");
+    if ($("food-cook").checked) tags.push("cook");
     const item = {
       ...old,
       id: old?.id ?? `u${Date.now()}`,
-      name,
-      kcal,
-      protein,
-      fat,
-      grams,
+      name, kcal, protein, fat, grams, tags,
       portion: $("food-portion").value.trim() || "1 порция",
       place: $("food-place").value.trim() || "Своё",
-      tags: [...(old?.tags ?? []).filter((t) => t !== "origo"), ...(origo ? ["origo"] : old ? [] : ["home"])],
       source: { kind: "user", url: null },
     };
     if ($("food-limit").value) item.limit = $("food-limit").value;
     else delete item.limit;
-    next = saveFood(state, item);
+    source = isCooked(item) ? "cooked" : "bought";
+    commit(saveFood(state, item));
   }
-  commit(next);
   $("food-dialog").close();
   render();
 }
 
-$("food-form").addEventListener("submit", submitForm);
-$("food-cancel").addEventListener("click", () => $("food-dialog").close());
-$("add-food").addEventListener("click", () => openForm("Новое блюдо", {}, {}));
-$("food-edit").addEventListener("click", () => {
-  const item = activePortionItem;
-  closePortionDialog();
-  openForm("Изменить блюдо", item, { food: item });
-});
-$("food-delete").addEventListener("click", () => {
-  const item = activePortionItem;
-  if (!window.confirm(`Удалить из списка: ${item.name}?`)) return;
-  commit(deleteFood(state, CATALOG, item.id));
-  closePortionDialog();
+function submitQuick(e) {
+  e.preventDefault();
+  const kcal = parseNumber($("quick-kcal").value);
+  const protein = parseNumber($("quick-protein").value) ?? 0;
+  const name = $("quick-name").value.trim() || "Своя запись";
+  const fail = (text) => {
+    $("quick-error").textContent = text;
+    $("quick-error").hidden = false;
+  };
+  if (!kcal || kcal < 1 || kcal > 5000) return fail("Ккал: 1–5000");
+  if (protein < 0 || protein > 300) return fail("Белок: 0–300 г");
+  const next = addEntry(state, { itemId: null, name, kcal, protein, factor: 1, meal: mealAt(new Date()) }, new Date());
+  commit(next);
+  $("quick-dialog").close();
   render();
-});
-$("restore-foods").addEventListener("click", () => {
-  commit(restoreFoods(state));
+  toast(`Записано: ${name}, ${kcal} ккал`, next.entries.at(-1).id);
+}
+
+function openSettings() {
+  $("set-normal").value = state.settings.normalKcal;
+  $("set-gym").value = state.settings.gymKcal;
+  $("set-protein").value = state.settings.protein;
+  for (const box of $("set-days").querySelectorAll("input")) box.checked = state.settings.gymDays.includes(Number(box.value));
+  $("settings-error").hidden = true;
+  $("settings-dialog").showModal();
+}
+
+function submitSettings(e) {
+  e.preventDefault();
+  const normalKcal = parseNumber($("set-normal").value);
+  const gymKcal = parseNumber($("set-gym").value);
+  const protein = parseNumber($("set-protein").value);
+  const fail = (text) => {
+    $("settings-error").textContent = text;
+    $("settings-error").hidden = false;
+  };
+  if (!normalKcal || normalKcal < 800 || normalKcal > 6000) return fail("Обычный день: ккал 800–6000");
+  if (!gymKcal || gymKcal < 800 || gymKcal > 6000) return fail("День зала: ккал 800–6000");
+  if (!protein || protein < 20 || protein > 400) return fail("Белок: 20–400 г");
+  const gymDays = [...$("set-days").querySelectorAll("input:checked")].map((box) => Number(box.value));
+  const key = today();
+  let next = { ...state, settings: { normalKcal, gymKcal, protein, gymDays } };
+  if (state.days[key]) next = setDayType(next, key, state.days[key].type);
+  commit(next);
   $("settings-dialog").close();
   render();
-});
+}
+
+function doExport() {
+  const url = URL.createObjectURL(new Blob([exportText(state)], { type: "application/json" }));
+  const a = el("a");
+  a.href = url;
+  a.download = `food-budget-${today()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function doImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const result = parseImport(await file.text());
+  input.value = "";
+  if (!result.ok) return alert(`Ошибка импорта: ${result.error}`);
+  if (confirm("Заменить текущие данные импортированными?")) {
+    commit(result.state);
+    $("settings-dialog").close();
+    render();
+  }
+}
+
+function init() {
+  const loaded = load(storage);
+  state = loaded.state;
+  if (loaded.damaged) {
+    $("notice").textContent = "Данные были повреждены, загружены настройки по умолчанию";
+    $("notice").hidden = false;
+  }
+  const on = (id, type, handler) => $(id).addEventListener(type, handler);
+
+  for (const tab of $("tabbar").querySelectorAll("[data-view]")) tab.addEventListener("click", () => show(tab.dataset.view));
+  on("back", "click", () => show("today"));
+  on("day-type", "click", () => {
+    const key = today();
+    commit(setDayType(state, key, dayRecord(state, key).type === "gym" ? "normal" : "gym"));
+    render();
+  });
+  on("source", "click", (e) => {
+    if (!e.target.dataset.source) return;
+    source = e.target.dataset.source;
+    render();
+  });
+  on("period", "click", (e) => {
+    if (!e.target.dataset.days) return;
+    periodDays = Number(e.target.dataset.days);
+    render();
+  });
+  on("search", "input", render);
+  on("add-food", "click", () => openForm("Новое блюдо", { tags: source === "cooked" ? ["cook"] : [] }, {}));
+
+  on("open-quick", "click", () => {
+    $("quick-form").reset();
+    $("quick-error").hidden = true;
+    $("quick-dialog").showModal();
+  });
+  on("quick-form", "submit", submitQuick);
+  on("quick-cancel", "click", () => $("quick-dialog").close());
+
+  on("portion-factors", "click", (e) => {
+    const factor = parseNumber(e.target.dataset.factor);
+    if (factor !== null) addPortion(portion(activeItem, { factor }));
+  });
+  on("portion-grams-add", "click", () => {
+    const grams = parseNumber($("portion-grams").value);
+    if (!grams || grams < 1 || grams > 3000) return alert("Граммы: 1–3000");
+    addPortion(portion(activeItem, { grams }));
+  });
+  on("portion-cancel", "click", () => $("portion-dialog").close());
+  on("food-edit", "click", () => {
+    $("portion-dialog").close();
+    openForm("Изменить блюдо", activeItem, { food: activeItem });
+  });
+  on("food-delete", "click", () => {
+    if (!window.confirm(`Удалить из списка: ${activeItem.name}?`)) return;
+    commit(deleteFood(state, CATALOG, activeItem.id));
+    $("portion-dialog").close();
+    render();
+  });
+  on("food-form", "submit", submitForm);
+  on("food-cancel", "click", () => $("food-dialog").close());
+
+  on("open-settings", "click", openSettings);
+  on("settings-form", "submit", submitSettings);
+  on("settings-cancel", "click", () => $("settings-dialog").close());
+  on("restore-foods", "click", () => {
+    commit(restoreFoods(state));
+    $("settings-dialog").close();
+    render();
+  });
+  on("export", "click", doExport);
+  on("import-file", "change", (e) => doImport(e.target));
+
+  on("toast-undo", "click", () => {
+    if (undoId) commit(removeEntry(state, undoId));
+    $("toast").classList.remove("show");
+    render();
+  });
+
+  window.addEventListener("focus", render);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") render();
+  });
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.storage?.persist?.();
+  }
+  render();
+}
 
 init();
