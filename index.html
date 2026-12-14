@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Остаток</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+</head>
+<body>
+  <header>
+    <div id="today-label"></div>
+    <div class="big-numbers">
+      <div class="big-number">
+        <span id="left-kcal" class="value">—</span>
+        <span class="caption">ккал</span>
+      </div>
+      <div class="big-number">
+        <span id="left-protein" class="value">—</span>
+        <span class="caption">белок</span>
+      </div>
+    </div>
+    <div class="day-switch" role="group" aria-label="Тип дня">
+      <button id="day-normal" type="button" role="switch" aria-pressed="true">Обычный</button>
+      <button id="day-gym" type="button" role="switch" aria-pressed="false">Зал</button>
+    </div>
+    <div id="week-balance"></div>
+    <button id="open-settings" type="button">Настройки</button>
+  </header>
+
+  <p id="notice" hidden></p>
+
+  <section>
+    <h2>Частое</h2>
+    <div id="frequent"></div>
+  </section>
+
+  <section>
+    <h2>Что съесть</h2>
+    <input type="search" id="search" placeholder="Поиск блюда">
+    <div id="tags" role="group" aria-label="Фильтры">
+      <button type="button" data-tag="" aria-pressed="true">Все</button>
+      <button type="button" data-tag="origo">Origo</button>
+      <button type="button" data-tag="home">Дом</button>
+      <button type="button" data-tag="breakfast">Завтрак</button>
+      <button type="button" data-tag="lunch">Обед</button>
+      <button type="button" data-tag="dinner">Ужин</button>
+      <button type="button" data-tag="top">Топ белок</button>
+      <button type="button" data-tag="ready">Готовое</button>
+    </div>
+    <label><input type="checkbox" id="fits"> Влезает сейчас</label>
+    <label><input type="checkbox" id="by-protein"> Сначала белок</label>
+    <div id="catalog"></div>
+  </section>
+
+  <button id="open-quick" type="button">Быстрый ввод</button>
+
+  <section>
+    <h2>Сегодня</h2>
+    <ul id="today-list"></ul>
+    <p id="today-empty" hidden>Пока ничего не съели</p>
+  </section>
+
+  <dialog id="quick-dialog">
+    <form method="dialog" id="quick-form">
+      <h2>Быстрый ввод</h2>
+      <label>
+        Ккал
+        <input type="text" autocomplete="off" id="quick-kcal" inputmode="decimal" required>
+      </label>
+      <label>
+        Белок, г
+        <input type="text" autocomplete="off" id="quick-protein" inputmode="decimal">
+      </label>
+      <label>
+        Название
+        <input type="text" id="quick-name" placeholder="Напр. Яблоко">
+      </label>
+      <p id="quick-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="quick-cancel">Отмена</button>
+        <button type="submit">Добавить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="portion-dialog">
+    <h2 id="portion-title"></h2>
+    <div id="portion-factors" role="group" aria-label="Множитель порции">
+      <button type="button" data-factor="0.5">½</button>
+      <button type="button" data-factor="1">1</button>
+      <button type="button" data-factor="1.5">1.5</button>
+      <button type="button" data-factor="2">2</button>
+    </div>
+    <label id="grams-row">
+      Граммы
+      <input type="text" autocomplete="off" id="portion-grams" inputmode="decimal">
+      <button type="button" id="portion-grams-add">Добавить</button>
+    </label>
+    <button type="button" id="portion-cancel">Отмена</button>
+  </dialog>
+
+  <dialog id="settings-dialog">
+    <form id="settings-form">
+      <h2>Настройки</h2>
+      <label>
+        Обычный день, ккал
+        <input type="text" autocomplete="off" id="set-normal" inputmode="numeric" required>
+      </label>
+      <label>
+        День зала, ккал
+        <input type="text" autocomplete="off" id="set-gym" inputmode="numeric" required>
+      </label>
+      <label>
+        Белок в день, г
+        <input type="text" autocomplete="off" id="set-protein" inputmode="numeric" required>
+      </label>
+      <fieldset id="set-days">
+        <legend>Тренировочные дни</legend>
+        <label><input type="checkbox" value="1"> Пн</label>
+        <label><input type="checkbox" value="2"> Вт</label>
+        <label><input type="checkbox" value="3"> Ср</label>
+        <label><input type="checkbox" value="4"> Чт</label>
+        <label><input type="checkbox" value="5"> Пт</label>
+        <label><input type="checkbox" value="6"> Сб</label>
+        <label><input type="checkbox" value="0"> Вс</label>
+      </fieldset>
+      <p id="settings-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit">Сохранить</button>
+        <button type="button" id="settings-cancel">Отмена</button>
+        <button type="button" id="export">Экспорт</button>
+        <label>
+          Импорт
+          <input type="file" id="import-file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+    </form>
+    <p>Сначала добавьте на экран «Домой» (Поделиться → На экран «Домой») и записывайте еду только там: вкладка Safari и значок хранят данные отдельно.</p>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
