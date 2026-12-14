@@ -213,3 +213,24 @@ export function parseNumber(text) {
   const num = Number(normalized);
   return Number.isFinite(num) ? num : null;
 }
+
+export const LIMITS = { sushi: 2, pizza: 1, burger: 1 };
+
+// How often a limited food was logged in the last 7 days (today included).
+export function limitStatus(state, catalog, item, todayKey) {
+  const max = LIMITS[item.limit];
+  if (!max) return null;
+  const ids = new Set(catalog.filter((i) => i.limit === item.limit).map((i) => i.id));
+  const shift = (key, days) => {
+    const d = new Date(key + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return dateKey(d);
+  };
+  const first = shift(todayKey, -6);
+  const dates = state.entries
+    .filter((e) => ids.has(e.itemId) && e.date >= first && e.date <= todayKey)
+    .map((e) => e.date)
+    .sort();
+  const used = dates.length;
+  return { used, max, nextKey: used < max ? null : shift(dates[used - max], 7) };
+}

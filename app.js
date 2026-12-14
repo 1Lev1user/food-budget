@@ -4,6 +4,7 @@ import {
   dayRecord,
   setDayType,
   addEntry,
+  limitStatus,
   removeEntry,
   dayTotals,
   weekBalance,
@@ -188,7 +189,7 @@ function createCatalogRow(item, today) {
   const metaSpan = document.createElement("span");
   metaSpan.className = "item-meta";
   const placePortion = `${item.place} · ${item.portion}`;
-  const kcalProtein = `${item.kcal} ккал · Б ${item.protein} г`;
+  const kcalProtein = `${item.kcal} ккал · Б ${item.protein} г · Ж ${item.fat} г`;
   metaSpan.textContent = `${placePortion} · ${kcalProtein}`;
   if (item.source.kind === "estimate") {
     const approx = document.createElement("span");
@@ -199,6 +200,17 @@ function createCatalogRow(item, today) {
 
   mainBtn.appendChild(nameSpan);
   mainBtn.appendChild(metaSpan);
+
+  const limit = limitStatus(state, CATALOG, item, today);
+  if (limit) {
+    const note = document.createElement("span");
+    note.className = "item-limit";
+    note.textContent = limit.nextKey
+      ? `Снова можно с: ${formatDateRu(limit.nextKey)}`
+      : `Не чаще ${limit.max} раз за 7 дней (было ${limit.used})`;
+    mainBtn.appendChild(note);
+    if (limit.nextKey) row.classList.add("limited");
+  }
 
   mainBtn.addEventListener("click", () => {
     addCatalogItem(item, today, 1);
@@ -216,7 +228,14 @@ function createCatalogRow(item, today) {
   return row;
 }
 
+function confirmLimit(item) {
+  const limit = limitStatus(state, CATALOG, item, dateKey(new Date()));
+  if (!limit || !limit.nextKey) return true;
+  return window.confirm(`Лимит уже использован. Снова можно с: ${formatDateRu(limit.nextKey)}. Всё равно записать?`);
+}
+
 function addCatalogItem(item, today, factor) {
+  if (!confirmLimit(item)) return;
   const p = portion(item, { factor });
   const newState = addEntry(state, {
     itemId: item.id,
@@ -521,6 +540,7 @@ function handlePortionGrams() {
     alert("Граммы: 1–3000");
     return;
   }
+  if (!confirmLimit(activePortionItem)) return;
   const p = portion(activePortionItem, { grams });
   const today = dateKey(new Date());
   const newState = addEntry(state, {
@@ -541,6 +561,7 @@ els.portionFactors.addEventListener("click", (e) => {
   if (!btn || !activePortionItem) return;
   const factor = parseNumber(btn.dataset.factor);
   if (factor == null) return;
+  if (!confirmLimit(activePortionItem)) return;
   const p = portion(activePortionItem, { factor });
   const today = dateKey(new Date());
   const newState = addEntry(state, {

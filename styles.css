@@ -795,3 +795,6 @@ header { padding-bottom: 8px; }
 .catalog-main .approx, #frequent .catalog-main .approx { display: inline; }
 
 #tags button { min-height: 44px; }
+
+.catalog-row.limited .catalog-main { opacity: 0.55; }
+.item-limit { display: block; font-size: 12px; margin-top: 2px; }
