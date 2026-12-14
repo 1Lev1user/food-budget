@@ -104,30 +104,6 @@ export function dayTotals(state, key) {
   };
 }
 
-export function weekBalance(state, todayKey) {
-  const today = new Date(todayKey + 'T00:00:00');
-  let balance = 0;
-  let days = 0;
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const key = dateKey(d);
-    const dayEntries = state.entries.filter((e) => e.date === key);
-    if (dayEntries.length > 0) {
-      const { limit } = dayRecord(state, key);
-      const eaten = dayEntries.reduce((sum, e) => sum + e.kcal, 0);
-      balance += limit - eaten;
-      days++;
-    }
-  }
-  return { balance: round1(balance), days };
-}
-
-export function isTopProtein(item) {
-  if (!item || item.kcal === 0) return false;
-  return (item.protein * 100) / item.kcal >= 8;
-}
-
 export function portion(item, opts) {
   let factor;
   if ('factor' in opts) {
@@ -178,33 +154,6 @@ export function frequentItems(state, catalog, todayKey, defaultIds) {
   }
 
   return result.slice(0, 8);
-}
-
-export function filterCatalog(catalog, { tag, query, sortByProtein } = {}) {
-  let items = [...catalog];
-
-  if (tag) {
-    if (tag === 'top') {
-      items = items.filter(isTopProtein);
-    } else {
-      items = items.filter((item) => item.tags && item.tags.includes(tag));
-    }
-  }
-
-  if (query) {
-    const q = query.toLowerCase();
-    items = items.filter((item) => item.name.toLowerCase().includes(q));
-  }
-
-  if (sortByProtein) {
-    items.sort((a, b) => {
-      const ratioA = a.kcal === 0 ? -1 : a.protein / a.kcal;
-      const ratioB = b.kcal === 0 ? -1 : b.protein / b.kcal;
-      return ratioB - ratioA;
-    });
-  }
-
-  return items;
 }
 
 export function parseNumber(text) {

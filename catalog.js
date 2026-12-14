@@ -67,4 +67,3 @@ export const CATALOG = [
   {"id":"o47","name":"Pica Popolare margherita","place":"Rimi","portion":"300 г","grams":300,"kcal":702,"protein":27,"tags":["origo","ready","dinner"],"source":{"kind":"estimate","url":"https://bez-e.lv/products/4124"},"fat":18,"limit":"pizza"},
 ];
 
-export const DEFAULT_FREQUENT = ["skyr400","plight","g11","lidochick","chicken","riomare","g35","d1"];
