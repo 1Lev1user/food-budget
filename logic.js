@@ -70,6 +70,7 @@ export function addEntry(state, entryData, at) {
     protein: entryData.protein,
     factor: entryData.factor,
     ...(entryData.meal && { meal: entryData.meal }),
+    ...(entryData.limit && { limit: entryData.limit }),
     ...(typeof entryData.price === 'number' && { price: entryData.price }),
   };
   return {
@@ -180,6 +181,9 @@ export function weekSpend(state, todayKey) {
   return Math.round(total * 100) / 100;
 }
 
+// Entries saved before they carried their limit, from sets that no longer exist.
+const LEGACY_LIMITS = { 's-g-mon': 'fastfood', 's-g-tue': 'fastfood', 's-g-wed': 'fastfood', 's-g-fri': 'sushi' };
+
 // How often a limited food was logged in the last 7 days (today included).
 export function limitStatus(state, catalog, item, todayKey) {
   const max = LIMITS[item.limit];
@@ -192,7 +196,8 @@ export function limitStatus(state, catalog, item, todayKey) {
   };
   const first = shift(todayKey, -6);
   const dates = state.entries
-    .filter((e) => ids.has(e.itemId) && e.date >= first && e.date <= todayKey)
+    .filter((e) => (e.limit ?? LEGACY_LIMITS[e.itemId] ?? (ids.has(e.itemId) ? item.limit : null)) === item.limit)
+    .filter((e) => e.date >= first && e.date <= todayKey)
     .map((e) => e.date)
     .sort();
   const used = dates.length;

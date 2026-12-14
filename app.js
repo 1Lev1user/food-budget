@@ -411,7 +411,7 @@ function confirmLimit(item) {
 
 function record(item, p) {
   if (!confirmLimit(item)) return false;
-  const next = addEntry(state, { itemId: item.id, name: item.name, kcal: p.kcal, protein: p.protein, factor: p.factor, price: p.price, meal: view === "meal" ? meal : mealAt(new Date()) }, new Date());
+  const next = addEntry(state, { itemId: item.id, name: item.name, kcal: p.kcal, protein: p.protein, factor: p.factor, price: p.price, limit: item.limit, meal: view === "meal" ? meal : mealAt(new Date()) }, new Date());
   commit(next);
   render();
   toast(`Записано: ${item.name}, ${p.kcal} ккал`, next.entries.at(-1).id);
