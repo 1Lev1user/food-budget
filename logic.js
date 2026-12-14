@@ -270,7 +270,7 @@ export function mealBudget(state, meal, key, hour = 0) {
   return Math.round((left * MEAL_SHARE[meal]) / open.reduce((sum, m) => sum + MEAL_SHARE[m], 0));
 }
 
-const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|lasis|laša|\blasi\b/i, mushroom: /гриб/i };
+const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|\blasis?\b|laša/i, mushroom: /гриб/i };
 
 export function excludedByName(item, excluded) {
   return excluded.some((key) => NAME_STEMS[key]?.test(item.name));
