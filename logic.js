@@ -234,3 +234,33 @@ export function limitStatus(state, catalog, item, todayKey) {
   const used = dates.length;
   return { used, max, nextKey: used < max ? null : shift(dates[used - max], 7) };
 }
+
+// The built-in list with the owner's changes applied, followed by own foods.
+export function allFoods(base, state) {
+  const own = state.foods ?? {};
+  const hidden = new Set(state.hidden ?? []);
+  const ids = new Set(base.map((i) => i.id));
+  return [
+    ...base.filter((i) => !hidden.has(i.id)).map((i) => (Object.hasOwn(own, i.id) ? own[i.id] : i)),
+    ...Object.values(own).filter((i) => !ids.has(i.id)),
+  ];
+}
+
+export function saveFood(state, item) {
+  return { ...state, foods: { ...state.foods, [item.id]: item } };
+}
+
+export function deleteFood(state, base, id) {
+  const foods = { ...state.foods };
+  delete foods[id];
+  const builtIn = base.some((i) => i.id === id);
+  return { ...state, foods, hidden: builtIn ? [...(state.hidden ?? []), id] : state.hidden ?? [] };
+}
+
+export function restoreFoods(state) {
+  return { ...state, hidden: [] };
+}
+
+export function updateEntry(state, id, { name, kcal, protein }) {
+  return { ...state, entries: state.entries.map((e) => (e.id === id ? { ...e, name, kcal, protein } : e)) };
+}

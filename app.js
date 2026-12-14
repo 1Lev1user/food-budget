@@ -5,6 +5,11 @@ import {
   setDayType,
   addEntry,
   limitStatus,
+  allFoods,
+  saveFood,
+  deleteFood,
+  restoreFoods,
+  updateEntry,
   removeEntry,
   dayTotals,
   weekBalance,
@@ -30,7 +35,7 @@ let state;
 let damaged = false;
 let currentDayType = "normal";
 
-const catalogMap = new Map(CATALOG.map((item) => [item.id, item]));
+const foods = () => allFoods(CATALOG, state);
 
 const els = {
   todayLabel: document.getElementById("today-label"),
@@ -148,7 +153,7 @@ function toast(text) {
 
 function renderFrequent(today) {
   els.frequent.replaceChildren();
-  const items = frequentItems(state, CATALOG, today, DEFAULT_FREQUENT);
+  const items = frequentItems(state, foods(), today, DEFAULT_FREQUENT);
   for (const item of items) {
     els.frequent.appendChild(createCatalogRow(item, today));
   }
@@ -162,7 +167,7 @@ function renderCatalog(today, leftKcal) {
   const sortByProtein = els.byProtein.checked;
   const fitsOnly = els.fits.checked;
 
-  const items = filterCatalog(CATALOG, { tag, query, sortByProtein });
+  const items = filterCatalog(foods(), { tag, query, sortByProtein });
 
   for (const item of items) {
     const row = createCatalogRow(item, today);
@@ -201,7 +206,7 @@ function createCatalogRow(item, today) {
   mainBtn.appendChild(nameSpan);
   mainBtn.appendChild(metaSpan);
 
-  const limit = limitStatus(state, CATALOG, item, today);
+  const limit = limitStatus(state, foods(), item, today);
   if (limit) {
     const note = document.createElement("span");
     note.className = "item-limit";
@@ -229,7 +234,7 @@ function createCatalogRow(item, today) {
 }
 
 function confirmLimit(item) {
-  const limit = limitStatus(state, CATALOG, item, dateKey(new Date()));
+  const limit = limitStatus(state, foods(), item, dateKey(new Date()));
   if (!limit || !limit.nextKey) return true;
   return window.confirm(`Лимит уже использован. Снова можно с: ${formatDateRu(limit.nextKey)}. Всё равно записать?`);
 }
@@ -314,6 +319,9 @@ function renderTodayList(today) {
     const nameSpan = document.createElement("span");
     nameSpan.className = "entry-name";
     nameSpan.textContent = entry.name;
+    nameSpan.setAttribute("role", "button");
+    nameSpan.tabIndex = 0;
+    nameSpan.addEventListener("click", () => openEntryForm(entry));
 
     const kcalSpan = document.createElement("span");
     kcalSpan.className = "entry-kcal";
@@ -575,6 +583,97 @@ els.portionFactors.addEventListener("click", (e) => {
     closePortionDialog();
     render();
   }
+});
+
+// One form serves two jobs: a food in the list, or an entry already eaten.
+let formTarget = null;
+const $ = (id) => document.getElementById(id);
+
+function openForm(title, values, target) {
+  formTarget = target;
+  $("food-form").reset();
+  $("food-title").textContent = title;
+  $("food-error").hidden = true;
+  $("food-extra").hidden = !!target.entry;
+  for (const key of ["name", "kcal", "protein", "fat", "portion", "grams", "place"]) {
+    $(`food-${key}`).value = values[key] ?? "";
+  }
+  $("food-limit").value = values.limit ?? "";
+  $("food-origo").checked = (values.tags ?? []).includes("origo");
+  $("food-dialog").showModal();
+}
+
+function openEntryForm(entry) {
+  openForm("Изменить запись", entry, { entry });
+}
+
+function submitForm(e) {
+  e.preventDefault();
+  const fail = (text) => {
+    $("food-error").textContent = text;
+    $("food-error").hidden = false;
+  };
+  const number = (id, max) => {
+    const n = parseNumber($(id).value);
+    return n !== null && n >= 0 && n <= max ? n : null;
+  };
+  const name = $("food-name").value.trim();
+  const kcal = number("food-kcal", 3000);
+  const protein = number("food-protein", 300);
+  if (!name) return fail("Введите название");
+  if (kcal === null || protein === null) return fail("Ккал 0–3000, белок 0–300");
+  let next;
+  if (formTarget.entry) {
+    next = updateEntry(state, formTarget.entry.id, { name, kcal, protein });
+  } else {
+    const fat = number("food-fat", 300);
+    if (fat === null) return fail("Жир 0–300 г");
+    const gramsText = $("food-grams").value.trim();
+    const grams = gramsText ? number("food-grams", 3000) : null;
+    if (gramsText && !grams) return fail("Граммы 1–3000");
+    const old = formTarget.food;
+    const origo = $("food-origo").checked;
+    const item = {
+      ...old,
+      id: old?.id ?? `u${Date.now()}`,
+      name,
+      kcal,
+      protein,
+      fat,
+      grams,
+      portion: $("food-portion").value.trim() || "1 порция",
+      place: $("food-place").value.trim() || "Своё",
+      tags: [...(old?.tags ?? []).filter((t) => t !== "origo"), ...(origo ? ["origo"] : old ? [] : ["home"])],
+      source: { kind: "user", url: null },
+    };
+    if ($("food-limit").value) item.limit = $("food-limit").value;
+    else delete item.limit;
+    next = saveFood(state, item);
+  }
+  commit(next);
+  $("food-dialog").close();
+  render();
+}
+
+$("food-form").addEventListener("submit", submitForm);
+$("food-cancel").addEventListener("click", () => $("food-dialog").close());
+$("add-food").addEventListener("click", () => openForm("Новое блюдо", {}, {}));
+$("food-edit").addEventListener("click", () => {
+  const item = activePortionItem;
+  closePortionDialog();
+  openForm("Изменить блюдо", item, { food: item });
+});
+$("food-delete").addEventListener("click", () => {
+  const item = activePortionItem;
+  if (!window.confirm(`Удалить из списка: ${item.name}?`)) return;
+  commit(deleteFood(state, CATALOG, item.id));
+  closePortionDialog();
+  render();
+});
+$("restore-foods").addEventListener("click", () => {
+  commit(restoreFoods(state));
+  $("settings-dialog").close();
+  render();
 });
 
 init();

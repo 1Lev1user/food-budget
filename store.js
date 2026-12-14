@@ -56,6 +56,15 @@ function validateEntry(e) {
   return true;
 }
 
+function validateFood([id, f]) {
+  if (!f || typeof f !== "object" || f.id !== id || id === "__proto__") return false;
+  if (![f.name, f.place, f.portion].every((t) => typeof t === "string")) return false;
+  if (![f.kcal, f.protein, f.fat].every(isFiniteNonNegative)) return false;
+  if (f.grams !== null && !isFinitePositive(f.grams)) return false;
+  if (!Array.isArray(f.tags) || !f.tags.every((t) => typeof t === "string")) return false;
+  return !!f.source && typeof f.source.kind === "string";
+}
+
 function validateStateShape(obj) {
   if (!obj || typeof obj !== "object") return false;
   if (obj.version !== 1) return false;
@@ -65,6 +74,13 @@ function validateStateShape(obj) {
   for (const [k, v] of Object.entries(obj.days)) {
     if (!isValidDateKey(k)) return false;
     if (!validateDayRecord(v)) return false;
+  }
+  if (obj.foods !== undefined) {
+    if (!obj.foods || typeof obj.foods !== "object" || Array.isArray(obj.foods)) return false;
+    if (!Object.entries(obj.foods).every(validateFood)) return false;
+  }
+  if (obj.hidden !== undefined) {
+    if (!Array.isArray(obj.hidden) || !obj.hidden.every((id) => typeof id === "string")) return false;
   }
   if (!Array.isArray(obj.entries)) return false;
   for (const e of obj.entries) {

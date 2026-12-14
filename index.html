@@ -55,6 +55,7 @@
     </div>
     <label><input type="checkbox" id="fits"> Влезает сейчас</label>
     <label><input type="checkbox" id="by-protein"> Сначала белок</label>
+    <button id="add-food" type="button">Добавить блюдо в список</button>
     <div id="catalog"></div>
   </section>
 
@@ -103,7 +104,62 @@
       <input type="text" autocomplete="off" id="portion-grams" inputmode="decimal">
       <button type="button" id="portion-grams-add">Добавить</button>
     </label>
+    <div class="dialog-actions">
+      <button type="button" id="food-edit">Изменить блюдо</button>
+      <button type="button" id="food-delete">Удалить из списка</button>
+    </div>
     <button type="button" id="portion-cancel">Отмена</button>
+  </dialog>
+
+  <dialog id="food-dialog">
+    <form id="food-form">
+      <h2 id="food-title"></h2>
+      <label>
+        Название
+        <input type="text" autocomplete="off" id="food-name" maxlength="80">
+      </label>
+      <label>
+        Ккал на порцию
+        <input type="text" autocomplete="off" id="food-kcal" inputmode="decimal">
+      </label>
+      <label>
+        Белок, г
+        <input type="text" autocomplete="off" id="food-protein" inputmode="decimal">
+      </label>
+      <div id="food-extra">
+      <label>
+        Жир, г
+        <input type="text" autocomplete="off" id="food-fat" inputmode="decimal">
+      </label>
+      <label>
+        Порция (например: 200 г, 1 шт.)
+        <input type="text" autocomplete="off" id="food-portion" maxlength="40">
+      </label>
+      <label>
+        Граммы в порции (необязательно)
+        <input type="text" autocomplete="off" id="food-grams" inputmode="decimal">
+      </label>
+      <label>
+        Где купить
+        <input type="text" autocomplete="off" id="food-place" maxlength="60">
+      </label>
+        <label><input type="checkbox" id="food-origo"> Рядом с Origo</label>
+        <label>
+          Как часто
+          <select id="food-limit">
+            <option value="">Без лимита</option>
+            <option value="sushi">Суши: 2 раза в 7 дней</option>
+            <option value="pizza">Пицца: 1 раз в 7 дней</option>
+            <option value="burger">Бургер: 1 раз в 7 дней</option>
+          </select>
+        </label>
+      </div>
+      <p id="food-error" hidden></p>
+      <div class="dialog-actions">
+        <button type="submit">Сохранить</button>
+        <button type="button" id="food-cancel">Отмена</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="settings-dialog">
@@ -136,6 +192,7 @@
         <button type="submit">Сохранить</button>
         <button type="button" id="settings-cancel">Отмена</button>
         <button type="button" id="export">Экспорт</button>
+        <button type="button" id="restore-foods">Вернуть удалённые блюда</button>
         <label>
           Импорт
           <input type="file" id="import-file" accept=".json,application/json" hidden>

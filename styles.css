@@ -798,3 +798,10 @@ header { padding-bottom: 8px; }
 
 .catalog-row.limited .catalog-main { opacity: 0.55; }
 .item-limit { display: block; font-size: 12px; margin-top: 2px; }
+
+#food-dialog { max-height: 85dvh; overflow-y: auto; }
+#food-dialog input[type="checkbox"] { width: 24px; height: 24px; }
+#food-limit { min-height: 44px; font-size: 16px; width: 100%; }
+#add-food { width: 100%; min-height: 48px; margin: 8px 0; }
+#food-edit, #food-delete, #restore-foods { min-height: 44px; }
+.entry-name[role="button"] { text-decoration: underline dotted; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
