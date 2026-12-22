@@ -279,7 +279,7 @@ export function periodStats(state, todayKey, length) {
 export const MEAL_SHARE = { breakfast: 0.2, lunch: 0.35, dinner: 0.35, snack: 0.1 };
 
 // Hour after which a meal that was not logged no longer keeps a share.
-const MEAL_ENDS = { breakfast: 11, lunch: 16 };
+const MEAL_ENDS = { breakfast: 11, lunch: 16, snack: 18 };
 
 // What is left today, split over the meals that are still ahead.
 export function mealBudget(state, meal, key, hour = 0) {
@@ -289,10 +289,32 @@ export function mealBudget(state, meal, key, hour = 0) {
   return Math.round((left * MEAL_SHARE[meal]) / open.reduce((sum, m) => sum + MEAL_SHARE[m], 0));
 }
 
-const NAME_STEMS = { offal: /печен|субпродукт/i, zucchini: /кабач/i, eggplant: /баклажан/i, pork: /свин/i, fish: /рыб|тун[еч]|лосос|треск|минта|суши|tunzivs|tun[čc]|\blasis?\b|laša/i, mushroom: /гриб/i };
+const NAME_STEMS = {
+  offal: /(?:^|[^а-яё])печен|субпродукт/i,
+  zucchini: /кабач|цукин|цуккин|kaba[čc]|zucchini/i,
+  eggplant: /баклажан|bakla[žz][aā]n|eggplant/i,
+  tomato: /помидор|томат|tom[aā]t/i,
+  pork: /свин|c[uū]kga[lļ]|pork/i,
+  fish: /рыб|тун[ечц]|лосос|треск|минта|суши|tunzivs|tun[čc]|\blasis?\b|laša/i,
+  mushroom: /гриб|mushroom/i,
+  dairy: /творо[гж]|йогурт|кефир|сметан|сырник|молок|молоч|(?:^|[^а-яё])скир|\bskyr\b|yogh?urt|jogurt|biezpien|m[aā]jas\s+sier|kef[iī]r|kr[eē]jum|\bdairy\b|\bcurd\b|\bmilk\b/i,
+};
+
+function matchesExclusion(item, excluded, respectRemovable) {
+  if (!excluded.length) return false;
+  const names = [item?.name, item?.item?.name, ...(item?.items ?? []).map((x) => x.name)].filter(Boolean);
+  return excluded.some((key) =>
+    (item?.has ?? []).includes(key)
+    || (!(respectRemovable && item?.removable?.[key]) && Boolean(NAME_STEMS[key]) && names.some((name) => NAME_STEMS[key].test(name)))
+  );
+}
 
 export function excludedByName(item, excluded) {
-  return excluded.some((key) => NAME_STEMS[key]?.test(item.name));
+  return matchesExclusion(item, excluded, false);
+}
+
+export function isExcluded(item, excluded) {
+  return matchesExclusion(item, excluded, true);
 }
 
 const sum = (items, field) => round1(items.reduce((total, item) => total + item[field], 0));
@@ -318,7 +340,7 @@ export function setsFor(sets, { meal, place, budget, excluded, key }) {
   return sets
     .filter((s) => served(s, key))
     .filter((s) => s.meals.includes(meal) && (!place || s.places.includes(place)))
-    .filter((s) => !(s.has ?? []).some((key) => excluded.includes(key)))
+    .filter((s) => !isExcluded(s, excluded))
     .map((set) => {
       const { items } = set;
       const totals = totalsOf(items);
@@ -333,7 +355,7 @@ export function setsFor(sets, { meal, place, budget, excluded, key }) {
 
 // Side and salad for a main dish already taken: the three leanest that still fit.
 export function addOns(menu, main, budget, excluded) {
-  const allowed = (list) => list.filter((x) => !(x.has ?? []).some((key) => excluded.includes(key)));
+  const allowed = (list) => list.filter((x) => !isExcluded(x, excluded));
   const found = [];
   for (const side of [...allowed(menu.sides), null]) {
     for (const salad of allowed(menu.salads)) {
@@ -352,7 +374,7 @@ const swapList = (swaps, set, index) => (swaps[set.places[0]] ?? []).find((list)
 // Dishes that can stand in for one dish of a set.
 export function alternatives(swaps, set, index, excluded) {
   const list = swapList(swaps, set, index) ?? [];
-  return list.filter((d) => d.item.name !== set.items[index].name && !(d.has ?? []).some((k) => excluded.includes(k)));
+  return list.filter((d) => d.item.name !== set.items[index].name && !isExcluded(d, excluded));
 }
 
 // The set with some dishes replaced: chosen is { index: dish name }.

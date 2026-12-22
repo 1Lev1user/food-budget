@@ -1,6 +1,11 @@
 // Offline shell. Raise VERSION when any file in SHELL changes.
-const VERSION = 'food-budget-v23';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'logic.js', 'store.js', 'catalog.js', 'sets.js',
+const VERSION = 'food-budget-v30';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'motion.js', 'tile.js', 'logic.js', 'store.js', 'catalog.js', 'sets.js', 'shopping.js',
+  'plan.js', 'suggest.js',
+  'screens/catalog.js', 'screens/plan.js', 'screens/morning.js', 'screens/suggest-block.js',
+  'data/breakfast.js', 'data/dinner-delivery.js', 'data/dinner-ready.js', 'data/recipes.js',
+  'fonts/golos-text-cyrillic-400-normal.woff2', 'fonts/golos-text-cyrillic-600-normal.woff2', 'fonts/golos-text-latin-400-normal.woff2',
+  'fonts/golos-text-latin-600-normal.woff2', 'fonts/manrope-cyrillic-700-normal.woff2', 'fonts/manrope-latin-700-normal.woff2',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

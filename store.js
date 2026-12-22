@@ -67,6 +67,12 @@ function validateFood([id, f]) {
   return !!f.source && typeof f.source.kind === "string";
 }
 
+function validatePlanned(p) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  return Object.entries(p).every(([k, v]) => isValidDateKey(k) && v && typeof v === "object"
+    && Array.isArray(v.breakfast) && v.breakfast.every((id) => typeof id === "string"));
+}
+
 function validateStateShape(obj) {
   if (!obj || typeof obj !== "object") return false;
   if (obj.version !== 1) return false;
@@ -84,6 +90,7 @@ function validateStateShape(obj) {
   if (obj.hidden !== undefined) {
     if (!Array.isArray(obj.hidden) || !obj.hidden.every((id) => typeof id === "string")) return false;
   }
+  if (obj.planned !== undefined && !validatePlanned(obj.planned)) return false;
   if (!Array.isArray(obj.entries)) return false;
   for (const e of obj.entries) {
     if (!validateEntry(e)) return false;
