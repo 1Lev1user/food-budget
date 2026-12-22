@@ -10,7 +10,8 @@ import { renderMorning } from "./screens/morning.js";
 import { renderSuggestBlocks } from "./screens/suggest-block.js";
 import { setPlanned } from "./shopping.js";
 import { createTile } from "./tile.js";
-import { calm, countTo, grow, growStroke, enter, leave, pulse, moveUnderline } from "./motion.js";
+import { calm, countTo, grow, growStroke, enter, leave, pulse, moveUnderline, slide, watchResume } from "./motion.js";
+import { APP_VERSION } from "./version.js";
 
 // Reading window.localStorage itself can throw when storage is blocked.
 const storage = {
@@ -50,6 +51,9 @@ let undoId = null;
 let toastTimer;
 // True for the render after a screen opens: bars grow, numbers count up and rows enter once.
 let opening = true;
+// What Today showed last, so a changed value moves from the old one to the new one.
+const shown = {};
+let registration;
 let doneMeals = new Set();
 const tabLine = el("i");
 tabLine.id = "tab-line";
@@ -118,10 +122,14 @@ function show(next) {
     syncTab(true);
     $(`view-${view}`).scrollTop = 0;
   };
+  const direction = nextOrder < prevOrder ? "back" : "forward";
   if (document.startViewTransition && !calm.matches) {
-    document.documentElement.dataset.direction = nextOrder < prevOrder ? "back" : "forward";
+    document.documentElement.dataset.direction = direction;
     document.startViewTransition(change);
-  } else change();
+  } else {
+    change();
+    slide($(`view-${view}`), direction);
+  }
 }
 
 function render() {
@@ -186,10 +194,17 @@ function renderToday() {
 
   $("today-label").textContent = formatDate(key);
   $("day-type").textContent = rec.type === "gym" ? "День зала" : "Обычный день";
-  const from = opening ? 0 : undefined;
-  countTo($("left-kcal"), Math.abs(left), from);
+  // Start point of a move: the old value if it changed, else empty on open, else no move.
+  const startOf = (name, value, empty) => {
+    const old = shown[name];
+    shown[name] = value;
+    return old !== undefined && old !== value ? old : opening ? empty : value;
+  };
+  const leftAbs = Math.abs(left);
+  const leftProtein = Math.round(totals.leftProtein);
+  countTo($("left-kcal"), leftAbs, startOf("kcal", leftAbs, 0));
   $("left-label").textContent = left < 0 ? "ккал перебор" : "ккал осталось";
-  countTo($("left-protein"), Math.round(totals.leftProtein), from);
+  countTo($("left-protein"), leftProtein, startOf("protein", leftProtein, 0));
   $("protein-goal").textContent = totals.leftProtein === 0 ? "норма набрана" : `цель ${rec.proteinTarget} г`;
   $("eaten-kcal").textContent = `съедено ${Math.round(totals.eatenKcal)}`;
   $("limit-kcal").textContent = `лимит ${rec.limit}`;
@@ -197,10 +212,10 @@ function renderToday() {
   const proteinShare = Math.min(1, totals.eatenProtein / rec.proteinTarget);
   $("ring-value").style.strokeDashoffset = String(ringOffset);
   $("protein-bar").style.transform = `scaleX(${proteinShare})`;
-  if (opening) {
-    growStroke($("ring-value"), ringOffset);
-    grow($("protein-bar"), proteinShare);
-  }
+  const ringFrom = startOf("ring", ringOffset, 100);
+  if (ringFrom !== ringOffset) growStroke($("ring-value"), ringOffset, ringFrom);
+  const proteinFrom = startOf("proteinBar", proteinShare, 0);
+  if (proteinFrom !== proteinShare) grow($("protein-bar"), proteinShare, "X", 0, undefined, proteinFrom);
   $("view-today").classList.toggle("over", left < 0);
 
   const spent = weekSpend(state, key);
@@ -208,7 +223,8 @@ function renderToday() {
   $("week-note").textContent = spent > weekBudget() ? `сверх на ${money(Math.round((spent - weekBudget()) * 100) / 100)}` : `ещё ${money(Math.round((weekBudget() - spent) * 100) / 100)}`;
   const weekShare = Math.min(1, spent / weekBudget());
   $("week-bar").style.transform = `scaleX(${weekShare})`;
-  if (opening) grow($("week-bar"), weekShare);
+  const weekFrom = startOf("weekBar", weekShare, 0);
+  if (weekFrom !== weekShare) grow($("week-bar"), weekShare, "X", 0, undefined, weekFrom);
 
   const entries = state.entries.filter((e) => e.date === key);
   const wasDone = doneMeals;
@@ -737,6 +753,23 @@ async function doImport(input) {
   }
 }
 
+// A new worker took over: reload once so the new files run. Not on first install, not in a loop,
+// and not while a dialog is open (wait until it closes).
+function watchNewWorker() {
+  if (!navigator.serviceWorker.controller) return;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const reload = () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    };
+    const open = document.querySelector("dialog[open]");
+    if (open) open.addEventListener("close", reload, { once: true });
+    else reload();
+  });
+}
+
 function init() {
   const loaded = load(storage);
   state = loaded.state;
@@ -833,12 +866,18 @@ function init() {
     render();
   });
 
-  window.addEventListener("focus", render);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") render();
+  watchResume(document, window, {
+    onReturn: () => {
+      opening = true;
+      render();
+      registration?.update().catch(() => {});
+    },
+    onFocus: render,
   });
+  $("app-version").textContent = `Версия ${APP_VERSION}`;
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    watchNewWorker();
+    navigator.serviceWorker.register("sw.js").then((reg) => { registration = reg; }).catch(() => {});
     navigator.storage?.persist?.();
   }
   render();

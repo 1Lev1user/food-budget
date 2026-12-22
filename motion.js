@@ -8,7 +8,8 @@ export const calm = typeof window !== "undefined" && typeof window.matchMedia ==
   : { matches: true };
 
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
-const T = { bar: 700, count: 700, tab: 260, enter: 360, leave: 220, pulse: 260 };
+const T = { bar: 700, count: 700, tab: 260, enter: 300, leave: 220, pulse: 260, slide: 300 };
+const RESUME_GAP = 500;
 // The phone shows its start screen over the page for a moment; moves wait until it is gone.
 const START = 500;
 const startWait = () => Math.max(0, START - performance.now());
@@ -36,18 +37,18 @@ export function countTo(node, value, from = Number(node.dataset.value ?? value))
   node.frame = requestAnimationFrame(step);
 }
 
-// A bar grows from empty to `to` (0..1) along one axis: "X" from the left, "Y" from the bottom.
-export function grow(node, to, axis = "X", delay = 0, duration = T.bar) {
+// A bar grows from `from` (default empty) to `to` (0..1) along one axis: "X" from the left, "Y" from the bottom.
+export function grow(node, to, axis = "X", delay = 0, duration = T.bar, from = 0) {
   const ms = Math.min(duration, T.bar);
   return play(node, [
-    { transform: `scale${axis}(0)`, transformOrigin: axis === "X" ? "left" : "bottom" },
+    { transform: `scale${axis}(${from})`, transformOrigin: axis === "X" ? "left" : "bottom" },
     { transform: `scale${axis}(${to})`, transformOrigin: axis === "X" ? "left" : "bottom" },
   ], { duration: ms, delay, fill: delay > 0 ? "backwards" : "none" });
 }
 
-// The ring draws itself to the dash offset it already has (pathLength is 100).
-export function growStroke(node, offset) {
-  return play(node, [{ strokeDashoffset: 100 }, { strokeDashoffset: offset }], { duration: T.bar });
+// The ring draws itself from `from` (default empty) to the dash offset it already has (pathLength is 100).
+export function growStroke(node, offset, from = 100) {
+  return play(node, [{ strokeDashoffset: from }, { strokeDashoffset: offset }], { duration: T.bar });
 }
 
 // New rows and cards fade in and rise a little, one after another; only the first few stagger.
@@ -56,6 +57,30 @@ export function enter(nodes) {
     { opacity: 0, transform: "translateY(18px)" },
     { opacity: 1, transform: "none" },
   ], { duration: T.enter, delay: Math.min(i, 6) * 60, fill: "backwards" }));
+}
+
+// Fallback for browsers without View Transitions: the new screen slides in from its side.
+export function slide(node, dir = "forward") {
+  const x = dir === "back" ? -44 : 44;
+  return play(node, [{ opacity: 0, transform: `translateX(${x}px)` }, { opacity: 1, transform: "none" }], { duration: T.slide });
+}
+
+// Tells the app when it comes back. A visible page that was hidden before calls `onReturn`;
+// a plain focus calls `onFocus`, except right after a return (iOS fires both).
+export function watchResume(doc, win, { onReturn, onFocus }) {
+  let wasHidden = doc.visibilityState === "hidden";
+  let returnedAt = -Infinity;
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.visibilityState === "hidden") wasHidden = true;
+    else if (wasHidden) {
+      wasHidden = false;
+      returnedAt = performance.now();
+      onReturn();
+    }
+  });
+  win.addEventListener("focus", () => {
+    if (doc.visibilityState === "visible" && performance.now() - returnedAt > RESUME_GAP) onFocus();
+  });
 }
 
 // A row fades out and folds up. Resolves when it is gone, at once when motion is off.
