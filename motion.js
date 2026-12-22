@@ -1,4 +1,4 @@
-// Shared motion base. Every move is short (300 ms or less, the sheet 320 ms in CSS),
+// Shared motion base. Every move is short (700 ms at most for numbers and bars, the rest under 400 ms),
 // runs once, never loops and never blocks a tap. Under prefers-reduced-motion nothing moves:
 // each helper checks `calm.matches` at call time and applies the end state at once.
 // Button press and sheet slide live in styles.css; this file holds the moves CSS cannot do.
@@ -8,12 +8,17 @@ export const calm = typeof window !== "undefined" && typeof window.matchMedia ==
   : { matches: true };
 
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
-const T = { bar: 300, count: 300, tab: 240, enter: 200, leave: 200, pulse: 240 };
+const T = { bar: 700, count: 700, tab: 260, enter: 360, leave: 220, pulse: 260 };
+// The phone shows its start screen over the page for a moment; moves wait until it is gone.
+const START = 500;
+const startWait = () => Math.max(0, START - performance.now());
 
 // One place that decides if a move plays. Returns the animation, or null when it is skipped.
 function play(node, keyframes, options) {
   if (calm.matches || document.hidden || !node.animate) return null;
-  return node.animate(keyframes, { easing: EASE_OUT, ...options });
+  const wait = startWait();
+  const held = wait > 0 ? { delay: (options.delay ?? 0) + wait, fill: "backwards" } : {};
+  return node.animate(keyframes, { easing: EASE_OUT, ...options, ...held });
 }
 
 // Counts a number from `from` to `value`. The first call on a node uses the shown value as `from`.
@@ -21,9 +26,10 @@ export function countTo(node, value, from = Number(node.dataset.value ?? value))
   node.dataset.value = value;
   cancelAnimationFrame(node.frame);
   if (from === value || calm.matches || document.hidden) return void (node.textContent = String(value));
-  const start = performance.now();
+  const start = performance.now() + startWait();
+  node.textContent = String(from);
   const step = (now) => {
-    const t = Math.min(1, (now - start) / T.count);
+    const t = Math.max(0, Math.min(1, (now - start) / T.count));
     node.textContent = String(Math.round(from + (value - from) * (1 - (1 - t) ** 3)));
     if (t < 1) node.frame = requestAnimationFrame(step);
   };
@@ -47,9 +53,9 @@ export function growStroke(node, offset) {
 // New rows and cards fade in and rise a little, one after another; only the first few stagger.
 export function enter(nodes) {
   [...nodes].forEach((node, i) => play(node, [
-    { opacity: 0, transform: "translateY(8px)" },
+    { opacity: 0, transform: "translateY(18px)" },
     { opacity: 1, transform: "none" },
-  ], { duration: T.enter, delay: Math.min(i, 6) * 30, fill: "backwards" }));
+  ], { duration: T.enter, delay: Math.min(i, 6) * 60, fill: "backwards" }));
 }
 
 // A row fades out and folds up. Resolves when it is gone, at once when motion is off.

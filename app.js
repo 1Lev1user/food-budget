@@ -233,6 +233,7 @@ function renderToday() {
     }
     return node;
   }));
+  if (opening) enter($("view-today").children);
 }
 
 function foodRow(item, left, key) {

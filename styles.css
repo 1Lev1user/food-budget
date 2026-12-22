@@ -46,7 +46,7 @@ button { background: none; border: 0; cursor: pointer; touch-action: manipulatio
 button:active { transform: scale(0.96); transition-duration: 100ms; transition-timing-function: var(--ease-out); }
 .meal:active, .info:active { transform: scale(0.98); }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
-.view { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 96px); }
+.view { max-width: 480px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 74px); }
 h1, h3, .ring b, .meal b, dialog h2 { font-family: var(--font-h); font-weight: 700; }
 h1 { font-size: 28px; letter-spacing: -0.5px; }
 h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 22px 0 8px; }
@@ -212,6 +212,19 @@ dialog button[type="submit"], #portion-grams-add { grid-column: 1 / -1; backgrou
 .meal small { grid-column: 1 / -1; }
 #view-today .primary { margin-top: 10px; min-height: 52px; }
 #view-today .hint { display: none; }
+
+/* Short screens (phone browser with its toolbar, small phones): the day still fits without scrolling. */
+@media (max-height: 760px) {
+  .hero { margin-top: 6px; padding: 10px 16px 8px; }
+  .ring { width: 116px; height: 116px; }
+  .ring b { font-size: 34px; }
+  .protein { margin-top: 4px; }
+  .bar { margin: 5px 0; }
+  #view-today h2 { margin: 8px 0 4px; }
+  #meals { gap: 6px; }
+  .meal { min-height: 54px; padding: 6px 10px; }
+  #view-today .primary { margin-top: 8px; min-height: 48px; }
+}
 
 .row.off .info { opacity: 1; }
 .row.off .info b { color: var(--dim); font-weight: 500; }
